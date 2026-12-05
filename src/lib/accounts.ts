@@ -1,4 +1,4 @@
-// Account creation for self-signup and invites: Supabase Auth user (via a confirmation / invite link that we mail
+// Account creation for self-signup (confirmed straight away) and invites: Supabase Auth user (invites via a link that we mail
 // ourselves) + server-set app_metadata {role, college_id, university_id} + profile row. Rolls the auth user back on failure.
 import { AppError } from "@/lib/api";
 import type { Role } from "@/types/roles";
@@ -13,16 +13,26 @@ export async function createAccount(a: NewAccount): Promise<{ userId: string; li
   // generateLink hands back the EXISTING user for a known email (no error), and the rollback below would then delete
   // someone's account: refuse any email that already has a profile before touching Auth.
   if (await profileByEmail(email)) throw new AppError(409, "An account with this email already exists");
-  // Self-signups land back on log-in with a "confirmed" note; invites keep the plain log-in page.
-  const redirectTo = `${env.APP_URL.replace(/\/$/, "")}/login${a.password ? "?confirmed=1" : ""}`;
-  const { data, error } = a.password
-    ? await admin.auth.admin.generateLink({ type: "signup", email, password: a.password, options: { redirectTo } })
-    : await admin.auth.admin.generateLink({ type: "invite", email, options: { redirectTo } });
-  if (error || !data.user) {
-    if (/already|registered|exists/i.test(error?.message ?? "")) throw new AppError(409, "An account with this email already exists");
-    throw new AppError(502, "Could not create the account", error?.message);
+  // Self-signups are created already confirmed: no email step, so they work wherever mail isn't set up. Staff and recruiter
+  // invites still go through a mailed link, which lands on the plain log-in page.
+  let userId: string;
+  let link = "";
+  if (a.password) {
+    const { data, error } = await admin.auth.admin.createUser({ email, password: a.password, email_confirm: true });
+    if (error || !data.user) {
+      if (/already|registered|exists/i.test(error?.message ?? "")) throw new AppError(409, "An account with this email already exists");
+      throw new AppError(502, "Could not create the account", error?.message);
+    }
+    userId = data.user.id;
+  } else {
+    const { data, error } = await admin.auth.admin.generateLink({ type: "invite", email, options: { redirectTo: `${env.APP_URL.replace(/\/$/, "")}/login` } });
+    if (error || !data.user) {
+      if (/already|registered|exists/i.test(error?.message ?? "")) throw new AppError(409, "An account with this email already exists");
+      throw new AppError(502, "Could not create the account", error?.message);
+    }
+    userId = data.user.id;
+    link = data.properties.action_link;
   }
-  const userId = data.user.id;
   const rollback = async () => { await admin.auth.admin.deleteUser(userId); }; // cascades to profiles → students/recruiters
   try {
     const { error: mErr } = await admin.auth.admin.updateUserById(userId, { app_metadata: { role: a.role, college_id: a.collegeId, university_id: a.universityId } });
@@ -34,7 +44,7 @@ export async function createAccount(a: NewAccount): Promise<{ userId: string; li
     await rollback();
     throw e;
   }
-  return { userId, link: data.properties.action_link, rollback };
+  return { userId, link, rollback };
 }
 
 /** Existing profile for an email (any role), via the service role. */

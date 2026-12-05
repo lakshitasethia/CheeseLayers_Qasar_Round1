@@ -1,7 +1,6 @@
 "use client";
 // Student self-signup (POST /api/auth/signup). The college comes from the email's domain, or from an invite code
-// the placement office hands out (needed for a personal address such as Gmail). The account works once the
-// emailed confirmation link is opened.
+// the placement office hands out (needed for a personal address such as Gmail). The account works straight away.
 import Link from "next/link";
 import { useState } from "react";
 import { api, errorText } from "@/components/api-client";
@@ -11,7 +10,7 @@ import s from "./auth.module.css";
 
 type Fields = "full_name" | "email" | "invite_code" | "roll_no" | "branch" | "batch" | "password";
 type Errors = Partial<Record<Fields, string>>;
-type Done = { email: string; college: string; confirmation: "emailed" | "outbox" | "failed" };
+type Done = { email: string; college: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const BRANCHES = ["CSE", "IT", "DS", "EXTC", "MECH"];
@@ -48,7 +47,7 @@ export default function SignupForm() {
     if (Object.keys(found).length) return;
     setBusy(true);
     try {
-      const r = await api<{ college: { name: string }; confirmation: Done["confirmation"] }>("/api/auth/signup", {
+      const r = await api<{ college: { name: string } }>("/api/auth/signup", {
         method: "POST",
         body: {
           full_name: form.full_name.trim(),
@@ -60,7 +59,7 @@ export default function SignupForm() {
           password: form.password,
         },
       });
-      setDone({ email: form.email.trim(), college: r.college.name, confirmation: r.confirmation });
+      setDone({ email: form.email.trim(), college: r.college.name });
     } catch (err) {
       setFailure(errorText(err));
     } finally {
@@ -71,26 +70,13 @@ export default function SignupForm() {
   if (done)
     return (
       <>
-        <h1 className={s.title}>Confirm your email</h1>
-        {done.confirmation === "emailed" ? (
-          <p className={s.lede}>
-            We sent a link to <strong>{done.email}</strong>. Open it to finish joining {done.college}, then log in with your email and password. Check your spam
-            folder if it hasn&apos;t arrived in a few minutes.
-          </p>
-        ) : done.confirmation === "failed" ? (
-          <p className={s.lede}>
-            Your account at {done.college} is ready, but the confirmation email to <strong>{done.email}</strong> couldn&apos;t be sent. Ask your placement
-            office to send the link again, then log in with your email and password.
-          </p>
-        ) : (
-          <p className={s.lede}>
-            Your account at {done.college} is ready, but this server isn&apos;t set up to send email yet, so the confirmation link for{" "}
-            <strong>{done.email}</strong> was saved instead of sent. Ask your placement office for it, then log in with your email and password.
-          </p>
-        )}
-        <p className={s.switch}>
-          <Link href="/login">Go to log in</Link>
+        <h1 className={s.title}>Your account is ready</h1>
+        <p className={s.lede}>
+          You&apos;re set up at {done.college}. Log in with <strong>{done.email}</strong> and the password you just chose.
         </p>
+        <Link href="/login" className={s.submit} style={{ display: "block", textAlign: "center", textDecoration: "none" }}>
+          Log in
+        </Link>
       </>
     );
 

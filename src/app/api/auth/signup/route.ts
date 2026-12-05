@@ -2,7 +2,6 @@ import { z } from "zod";
 import { AppError, ok, parseBody, withHandler } from "@/lib/api";
 import { clientIp, createAccount, limit } from "@/lib/accounts";
 import { audit } from "@/lib/audit";
-import { linkMail, sendMail } from "@/lib/mail";
 import { passwordProblems } from "@/lib/password";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -17,7 +16,7 @@ const Body = z.object({
 
 /**
  * Public student self-signup. The college comes from the invite code, else from the email's domain (colleges.email_domains).
- * The account can sign in after the emailed confirmation link is opened. Rate-limited per IP (10 per 10 min).
+ * The account works straight away (no email confirmation). Rate-limited per IP (10 per 10 min).
  */
 export const POST = withHandler(async (req: Request) => {
   await limit(`signup:${clientIp(req)}`, 10, 600);
@@ -40,7 +39,5 @@ export const POST = withHandler(async (req: Request) => {
   }
   await audit({ collegeId: college.id, actorId: acc.userId, actorType: "user", action: "student_signup", entity: "students", entityId: acc.userId,
     payload: { via: body.invite_code ? "invite_code" : "email_domain", roll_no: body.roll_no, branch: body.branch, batch: body.batch } });
-  const mail = await sendMail({ to: body.email.toLowerCase(), collegeId: college.id, subject: `Confirm your Placify account (${college.name})`,
-    html: linkMail([`Hi ${body.full_name},`, `Confirm your email to finish signing up for placements at ${college.name}.`], "Confirm my email", acc.link) });
-  return ok({ user_id: acc.userId, role: "student", college: { code: college.code, name: college.name }, confirmation: mail.status === "sent" ? "emailed" : mail.provider === "outbox" ? "outbox" : "failed" }, 201);
+  return ok({ user_id: acc.userId, role: "student", college: { code: college.code, name: college.name } }, 201);
 });

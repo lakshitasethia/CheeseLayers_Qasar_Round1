@@ -794,12 +794,12 @@ async function main() {
     check("signup by college email domain → 201 student at SIE (app_metadata + profile + students row)", s1.status === 201 && s1.body.data.college.code === "SIE"
       && s1User?.app_metadata.role === "student" && s1User.app_metadata.college_id === sieId && s1Row?.college_id === sieId && s1Row.branch === "CSE"
       && s1Row.academics_verified === false, s1.body);
-    const s1Mail = (await admin.from("outbox").select("subject, html, provider").eq("to_email", qmail("dom"))).data ?? [];
-    check("signup mails a confirmation link (outbox fallback) and audits student_signup", s1Mail.length === 1 && /href="http/.test(s1Mail[0].html)
+    const s1Mail = (await admin.from("outbox").select("id").eq("to_email", qmail("dom"))).data ?? [];
+    check("signup sends no confirmation mail and audits student_signup", s1Mail.length === 0
       && !!(await admin.from("audit_log").select("id").eq("action", "student_signup").eq("entity_id", s1User?.id ?? "").maybeSingle()).data, s1Mail);
     const s1Login = await createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } })
       .auth.signInWithPassword({ email: qmail("dom"), password: su.password });
-    check("can't sign in before confirming the email", !!s1Login.error && !s1Login.data.session, s1Login.error?.message);
+    check("a new student can log in right away (no email confirmation)", !s1Login.error && !!s1Login.data.session, s1Login.error?.message);
     const s2 = await anon("/api/auth/signup", { ...su, roll_no: `QT2-${tag}`, email: qmail("code", "placify-test.invalid"), invite_code: "wit-2027" });
     check("signup with an invite code (any email domain) → WIT", s2.status === 201 && s2.body.data.college.code === "WIT", s2.body);
     check("signup can't choose a role (extra key → 400)", (await anon("/api/auth/signup", { ...su, roll_no: `QT3-${tag}`, email: qmail("role"), role: "officer" })).status === 400);

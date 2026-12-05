@@ -13,7 +13,7 @@
    - **Site URL**: your production URL, e.g. `https://placify.example.app`.
    - **Redirect URLs** (allow-list), for production and for each preview domain you use:
      - `https://placify.example.app/login`
-     - `https://placify.example.app/login?confirmed=1`: sign-up confirmation and staff/recruiter invite links (`src/lib/accounts.ts`)
+     - `https://placify.example.app/login?confirmed=1`: staff/recruiter invite links (`src/lib/accounts.ts`)
      - `https://placify.example.app/auth/callback**`: GitHub OAuth sign-in and account linking (`?next=…`)
      - `http://localhost:3000/**`: local development
 4. **Auth → Providers → GitHub** (optional): set the OAuth app's callback to `https://<ref>.supabase.co/auth/v1/callback`.
