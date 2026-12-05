@@ -43,6 +43,8 @@ Import the repo (framework: Next.js; build: `npm run build`). Add these **Enviro
 | `HERO_GITHUB_USERNAME`, `HERO_LEETCODE_USERNAME`, `HERO_CODEFORCES_HANDLE` | seed only | Only `npm run seed` reads these; you don't need them on Vercel |
 | `SUPABASE_DB_URL` | tests only | Used by `test:rls`, `test:all` and scratch SQL; you don't need it on Vercel |
 
+**Region:** `vercel.json` pins the functions to `hnd1` (Tokyo) because the Supabase project is in `ap-northeast-1`. Every request makes several database calls, and from the default US region each one crossed the world (a student dashboard took ~4 s). If the Supabase project is ever recreated in another region, change `regions` to the nearest Vercel region.
+
 A value that starts with `your-` counts as unset (`src/lib/env.ts`). The app fails fast at boot if a required variable is missing.
 
 ## 3. Crons
