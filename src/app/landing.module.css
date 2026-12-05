@@ -190,7 +190,7 @@
 .heroTitle {
   font-family: var(--display);
   font-weight: 500;
-  font-size: clamp(44px, 6.4vw, 92px);
+  font-size: clamp(38px, 5.4vw, 78px);
   line-height: 0.98;
   letter-spacing: -0.04em;
 }
