@@ -4,15 +4,21 @@ import { createHash } from "node:crypto";
 import JSZip from "jszip";
 import Papa from "papaparse";
 import { PDFParse } from "pdf-parse";
+import { CanvasFactory, getPath } from "pdf-parse/worker";
 import { z } from "zod";
 import { generateJSON } from "@/lib/llm";
 import { ConnectorError } from "./http";
 
 const MAX_TEXT = 15_000;
+// pdf-parse's Next.js/Vercel setup: an explicit worker file (traced into the function via next.config
+// outputFileTracingIncludes) and its Node canvas factory, instead of pdf.js guessing at runtime.
+PDFParse.setWorker(getPath());
 export const fileHash = (buf: Uint8Array) => createHash("sha256").update(buf).digest("hex");
 
 export async function pdfText(buf: Uint8Array): Promise<string> {
-  const parser = new PDFParse({ data: buf });
+  // A copy: pdf.js transfers (detaches) the buffer it is given, which would leave the caller's bytes empty
+  // and make every later fileHash() the hash of an empty file (one shared cache key for every PDF).
+  const parser = new PDFParse({ data: buf.slice(), CanvasFactory });
   try {
     const { text } = await parser.getText();
     if (!text.trim()) throw new ConnectorError(422, "PDF has no extractable text (scanned image?)");
