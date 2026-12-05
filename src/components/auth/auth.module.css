@@ -1,55 +1,3 @@
-.shell {
-  display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-  min-height: 100vh;
-}
-
-/* ---------- photo panel ---------- */
-.panel {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 36px 44px 48px;
-  overflow: hidden;
-  background: var(--ink);
-  color: var(--white);
-}
-.panelImg {
-  z-index: -2;
-  object-fit: cover;
-  object-position: 60% 40%;
-}
-.panelShade {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(180deg, rgba(7, 20, 40, 0.7) 0%, rgba(11, 31, 63, 0.2) 22%, rgba(11, 31, 63, 0.3) 55%, rgba(7, 20, 40, 0.92) 100%);
-}
-.caption {
-  max-width: 420px;
-  font-family: var(--font-display);
-  font-size: clamp(28px, 2.6vw, 38px);
-  line-height: 1.15;
-}
-
-/* ---------- form side ---------- */
-.main {
-  display: flex;
-  flex-direction: column;
-  padding: 36px 32px;
-  background: var(--paper);
-}
-.mobileLogo {
-  display: none;
-}
-.formWrap {
-  width: 100%;
-  max-width: 420px;
-  margin: auto;
-}
-
 .title {
   font-family: var(--font-display);
   font-weight: 500;
@@ -92,6 +40,11 @@
   font-size: 15.5px;
   color: var(--text);
 }
+.input {
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
 .input:hover {
   border-color: #aab3c2;
 }
@@ -99,6 +52,7 @@
   outline: 2px solid var(--gold);
   outline-offset: 0;
   border-color: var(--gold);
+  box-shadow: 0 0 0 4px rgba(184, 144, 58, 0.16);
 }
 .input[aria-invalid="true"] {
   border-color: #b3261e;
@@ -114,8 +68,16 @@
   font-size: 15.5px;
   font-weight: 500;
 }
+.submit {
+  transition:
+    background 0.2s ease,
+    transform 0.15s ease;
+}
 .submit:hover {
   background: #14305f;
+}
+.submit:active {
+  transform: translateY(1px);
 }
 .submit:disabled {
   cursor: progress;
@@ -181,22 +143,6 @@
 }
 
 @media (max-width: 900px) {
-  .shell {
-    grid-template-columns: 1fr;
-  }
-  .panel {
-    display: none;
-  }
-  .mobileLogo {
-    display: block;
-    margin-bottom: 40px;
-  }
-  .main {
-    padding: 24px 20px 48px;
-  }
-  .formWrap {
-    margin-top: 0;
-  }
   .title {
     font-size: 34px;
   }
@@ -301,6 +247,8 @@
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) {
+  .input,
+  .submit,
   .rules li,
   .ruleMark {
     transition: none;

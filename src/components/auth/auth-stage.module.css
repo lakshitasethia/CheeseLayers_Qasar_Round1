@@ -1,0 +1,224 @@
+/* The log-in / sign-up stage: a diagonal photo panel on one side, the form on the other. */
+.stage {
+  --clip-login: polygon(56% 0, 100% 0, 100% 100%, 48% 100%); /* panel on the right, form on the left */
+  --clip-signup: polygon(0 0, 44% 0, 52% 100%, 0 100%); /* panel on the left, form on the right */
+  --clip-full: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  --sweep: 460ms;
+  --ease: cubic-bezier(0.7, 0, 0.25, 1);
+
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 100vh;
+  overflow: clip; /* not hidden: the copy below uses position: sticky */
+  background: var(--paper);
+}
+
+/* ---------- the diagonal panel ---------- */
+/* The glow sits on a wrapper so it follows the clipped (diagonal) edge of the panel inside it. */
+.glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0 9px rgba(184, 144, 58, 0.6)) drop-shadow(0 0 26px rgba(184, 144, 58, 0.22));
+}
+.panel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ink);
+  clip-path: var(--clip-login);
+  transition: clip-path var(--sweep) var(--ease);
+  animation: intro 900ms var(--ease) backwards;
+}
+.stage[data-scene="signup"] .panel {
+  clip-path: var(--clip-signup);
+}
+.stage[data-covering] .panel {
+  clip-path: var(--clip-full);
+}
+@keyframes intro {
+  from {
+    clip-path: var(--clip-full);
+  }
+}
+
+.photo {
+  object-fit: cover;
+  object-position: 60% 40%;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+.photoOn {
+  opacity: 1;
+}
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(7, 20, 40, 0.7) 0%, rgba(11, 31, 63, 0.2) 22%, rgba(11, 31, 63, 0.3) 55%, rgba(7, 20, 40, 0.92) 100%);
+}
+
+/* Logo and one line of copy, pinned to whichever side the panel is on and kept on screen while a long form scrolls. */
+.copy {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 2;
+  width: 40%;
+  color: var(--white);
+  pointer-events: none;
+  transition: opacity 320ms ease 260ms;
+  animation: fade 700ms ease 500ms backwards;
+}
+.copyInner {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100vh;
+  padding: 36px 44px 48px;
+}
+.copy a {
+  pointer-events: auto;
+  align-self: flex-start;
+}
+.stage[data-scene="signup"] .copy {
+  right: auto;
+  left: 0;
+  width: 38%;
+}
+.copy[data-hidden] {
+  opacity: 0;
+  transition-duration: 160ms;
+  transition-delay: 0s;
+}
+.caption {
+  max-width: 420px;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 2.4vw, 36px);
+  line-height: 1.15;
+}
+
+/* ---------- the form side ---------- */
+.main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  grid-row: 1;
+  grid-column: 1;
+  padding: 36px 32px;
+  outline: none;
+}
+.stage[data-scene="signup"] .main {
+  grid-column: 2;
+}
+.mobileLogo {
+  display: none;
+}
+.formWrap {
+  width: 100%;
+  max-width: 420px;
+  margin: auto;
+  transition:
+    opacity 200ms ease,
+    transform 260ms ease;
+}
+.stage[data-covering] .formWrap {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+/* A new form's pieces rise in one after another. */
+.formWrap > :not(form),
+.formWrap form > * {
+  animation: rise 640ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 60ms + 120ms);
+}
+.formWrap > :nth-child(1),
+.formWrap form > :nth-child(1) {
+  --i: 0;
+}
+.formWrap > :nth-child(2),
+.formWrap form > :nth-child(2) {
+  --i: 1;
+}
+.formWrap > :nth-child(3),
+.formWrap form > :nth-child(3) {
+  --i: 2;
+}
+.formWrap > :nth-child(4),
+.formWrap form > :nth-child(4) {
+  --i: 3;
+}
+.formWrap > :nth-child(5),
+.formWrap form > :nth-child(5) {
+  --i: 4;
+}
+.formWrap > :nth-child(6),
+.formWrap form > :nth-child(6) {
+  --i: 5;
+}
+.formWrap form > :nth-child(7) {
+  --i: 6;
+}
+.formWrap form > :nth-child(8) {
+  --i: 7;
+}
+.formWrap form > :nth-child(9) {
+  --i: 8;
+}
+.formWrap form > :nth-child(n + 10) {
+  --i: 9;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- phones and narrow windows: no panel, just the form ---------- */
+@media (max-width: 900px) {
+  .stage {
+    grid-template-columns: 1fr;
+  }
+  .glow,
+  .copy {
+    display: none;
+  }
+  .stage[data-scene="signup"] .main {
+    grid-column: 1;
+  }
+  .mobileLogo {
+    display: block;
+    margin-bottom: 40px;
+  }
+  .main {
+    padding: 24px 20px 48px;
+  }
+  .formWrap {
+    margin-top: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .copy,
+  .photo,
+  .formWrap,
+  .formWrap > :not(form),
+  .formWrap form > * {
+    animation: none;
+    transition: none;
+  }
+}
