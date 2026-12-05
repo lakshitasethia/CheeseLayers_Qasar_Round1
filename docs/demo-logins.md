@@ -10,7 +10,7 @@ Other students (`<rollno>@sie.demo`, `<rollno>@wit.demo`) exist for data only an
 | admin@sie.demo | college_admin | College admin, College A |
 | officer@wit.demo | officer | T&P officer, College B (WIT) — isolation demo |
 | univ@mtu.demo | univ_admin | University admin (roll-up only) |
-| recruiter@nimbus.demo | recruiter | Recruiter, Nimbus Systems |
+| recruiter@nimbus.demo | recruiter | Recruiter, Frappe |
 | rahul@sie.demo | student | HERO student Rahul Sharma (CSE 2027, CGPA 7.4) |
 | student1@sie.demo | student | Hiranmay Devar (CSE 2027, CGPA 6.39) |
 | student2@sie.demo | student | Padma Mahajan (CSE 2027, CGPA 8.03) |
@@ -22,7 +22,7 @@ Other students (`<rollno>@sie.demo`, `<rollno>@wit.demo`) exist for data only an
 
 ## Hero eligibility (open drives)
 
-- Nimbus Systems – Backend Developer: eligible
-- Orbitly Labs – Software Development Engineer: INELIGIBLE (CGPA 7.4 < 7.5 (rule v2))
-- Kavach Fintech – Software Engineer: eligible
-- Pixelcraft Studios – Frontend Developer: eligible
+- Frappe – Backend Developer: eligible
+- ZS Associates – Software Development Engineer: INELIGIBLE (CGPA 7.4 < 7.5 (rule v2))
+- Jio Star – Software Engineer: eligible
+- Nomura – Frontend Developer: eligible

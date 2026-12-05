@@ -600,7 +600,7 @@ export async function previewApi(method: string, rawPath: string, body: unknown)
     return {
       sources: s.sources.map((x) => omit(x, "id")),
       shareConsents: s.shares,
-      profileViews: s.shares.some((x) => x.granted && x.company === "Nimbus Systems") ? [{ company: "Nimbus Systems", viewedAt: now() }] : [],
+      profileViews: s.shares.some((x) => x.granted && x.company === "Frappe") ? [{ company: "Frappe", viewedAt: now() }] : [],
       whatWeStore: D.WHAT_WE_STORE,
     };
   }

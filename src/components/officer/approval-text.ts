@@ -16,7 +16,7 @@ export const TYPE_LABEL: Record<string, string> = {
   slot_allocation: "Interview slot",
 };
 
-/** What the proposal is about, e.g. "Shortlist for Nimbus Systems – Backend Developer". */
+/** What the proposal is about, e.g. "Shortlist for Frappe – Backend Developer". */
 export function approvalTitle(a: Approval, lk: Lookups): string {
   const p = a.payload;
   const drive = str(p.drive) ?? (str(p.drive_id) && lk?.drives.get(String(p.drive_id))) ?? null;

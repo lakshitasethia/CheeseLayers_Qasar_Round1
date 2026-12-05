@@ -257,7 +257,7 @@ Published and upcoming (scheduled) drives of my college with my latest eligibili
   "data": [
     {
       "id": "93eb8bed-dab4-4b75-a363-d391110401eb",
-      "title": "Kavach Fintech – Software Engineer",
+      "title": "Jio Star – Software Engineer",
       "driveDate": "2026-12-18T09:00:00+00:00",
       "status": "published",
       "rounds": [
@@ -273,7 +273,7 @@ Published and upcoming (scheduled) drives of my college with my latest eligibili
       ],
       "company": {
         "id": "10b7caa6-bdae-47c0-9f31-0abf9552e502",
-        "name": "Kavach Fintech"
+        "name": "Jio Star"
       },
       "jd": {
         "role": "Software Engineer",
@@ -293,7 +293,7 @@ Published and upcoming (scheduled) drives of my college with my latest eligibili
     },
     {
       "id": "cb0e279f-11c9-4c0f-8af4-c4283e5869fb",
-      "title": "Nimbus Systems – Backend Developer",
+      "title": "Frappe – Backend Developer",
       "driveDate": "2026-12-25T09:00:00+00:00",
       "status": "published",
       "rounds": [
@@ -309,7 +309,7 @@ Published and upcoming (scheduled) drives of my college with my latest eligibili
       ],
       "company": {
         "id": "6397f155-9028-4dd6-be4a-b0abec0dbbb4",
-        "name": "Nimbus Systems"
+        "name": "Frappe"
       },
       "jd": {
         "role": "Backend Developer",
@@ -1402,14 +1402,14 @@ My consents, who viewed my profile, and a plain-language summary of what is stor
     "shareConsents": [
       {
         "companyId": "6397f155-9028-4dd6-be4a-b0abec0dbbb4",
-        "company": "Nimbus Systems",
+        "company": "Frappe",
         "granted": true,
         "updatedAt": "2026-12-05T04:55:40.262546+00:00"
       }
     ],
     "profileViews": [
       {
-        "company": "Nimbus Systems",
+        "company": "Frappe",
         "viewedAt": "2026-12-05T04:55:45.609747+00:00"
       }
     ],
@@ -1731,7 +1731,7 @@ const Body = z.object({ granted: z.boolean() });
     "company_id": "6397f155-9028-4dd6-be4a-b0abec0dbbb4",
     "granted": true,
     "updated_at": "2026-12-05T04:20:58.56+00:00",
-    "company": "Nimbus Systems"
+    "company": "Frappe"
   }
 }
 ```
@@ -2381,7 +2381,7 @@ const Status = z.enum(["pending", "approved", "rejected"]).optional();
       "decision": {
         "id": "524e03ec-d319-4e81-b897-97c5640c1c30",
         "driveId": "4dba0e19-8c8b-4156-930e-3ec15850f1bc",
-        "drive": "Orbitly Labs – Software Development Engineer",
+        "drive": "ZS Associates – Software Development Engineer",
         "ruleVersion": 2,
         "reasons": [
           "CGPA 7.47 < 7.5 (rule v2)"
@@ -2407,7 +2407,7 @@ const Status = z.enum(["pending", "approved", "rejected"]).optional();
       "decision": {
         "id": "ac54e3a1-a9cc-49ac-8fac-d0c0883233ba",
         "driveId": "4dba0e19-8c8b-4156-930e-3ec15850f1bc",
-        "drive": "Orbitly Labs – Software Development Engineer",
+        "drive": "ZS Associates – Software Development Engineer",
         "ruleVersion": 2,
         "reasons": [
           "CGPA 7.31 < 7.5 (rule v2)"
@@ -2692,14 +2692,14 @@ My college's drives, newest first, each with counts: eligible (latest decision),
   "data": [
     {
       "id": "df66a636-ac0d-4d4a-9537-5afd645347a6",
-      "title": "Quantiv Labs – QA Automation Engineer",
+      "title": "Quantiphi – QA Automation Engineer",
       "status": "scheduled",
       "drive_date": "2027-02-12T09:00:00+00:00",
       "created_at": "2026-11-13T10:00:00+00:00",
       "active_rule_id": "12afba2f-34d6-4654-8045-b9133a777f97",
       "companies": {
         "id": "55764746-c5c8-44d9-ab74-61d92d6e5e30",
-        "name": "Quantiv Labs"
+        "name": "Quantiphi"
       },
       "jds": {
         "role": "QA Automation Engineer",
@@ -2714,14 +2714,14 @@ My college's drives, newest first, each with counts: eligible (latest decision),
     },
     {
       "id": "2ccf35ac-edfb-4e46-a361-470e62fd0b7e",
-      "title": "Ferrovia Engineering – Graduate Engineer Trainee",
+      "title": "Purplle – Graduate Engineer Trainee",
       "status": "scheduled",
       "drive_date": "2027-01-29T09:00:00+00:00",
       "created_at": "2026-11-13T10:00:00+00:00",
       "active_rule_id": "b54a9454-7441-46e3-8581-b853fa35b306",
       "companies": {
         "id": "16759bda-d7e9-43f8-a12b-56bebdf38a0f",
-        "name": "Ferrovia Engineering"
+        "name": "Purplle"
       },
       "jds": {
         "role": "Graduate Engineer Trainee",
@@ -2814,7 +2814,7 @@ Drive detail: company, JD, rule versions (active flagged), counts, applicants (s
   "ok": true,
   "data": {
     "id": "6e1df88b-e22b-4ebd-a778-00404f871e2e",
-    "title": "Kavach Fintech – Analyst",
+    "title": "Jio Star – Analyst",
     "status": "completed",
     "drive_date": "2026-09-15T09:00:00+00:00",
     "rounds": [
@@ -2828,7 +2828,7 @@ Drive detail: company, JD, rule versions (active flagged), counts, applicants (s
     "active_rule_id": "eebd28a8-a537-48b0-bea8-698fa314ef7b",
     "companies": {
       "id": "10b7caa6-bdae-47c0-9f31-0abf9552e502",
-      "name": "Kavach Fintech",
+      "name": "Jio Star",
       "sector": "fintech"
     },
     "jds": {
@@ -3419,7 +3419,7 @@ const Query = z.object({ drive_id: z.uuid() });
   "data": {
     "drive": {
       "id": "6e1df88b-e22b-4ebd-a778-00404f871e2e",
-      "title": "Kavach Fintech – Analyst"
+      "title": "Jio Star – Analyst"
     },
     "stages": [
       {
@@ -3518,7 +3518,7 @@ All drives of my college: worst impact ratio per attribute + flag counts.
       {
         "drive": {
           "id": "12c9f88a-7274-4a9a-b099-4bbeb01c679e",
-          "title": "Pixelcraft Studios – Frontend Developer",
+          "title": "Nomura – Frontend Developer",
           "status": "published",
           "drive_date": "2027-01-08T09:00:00+00:00"
         },
@@ -3873,7 +3873,7 @@ const Body = z.object({ company_id: z.uuid(), role: z.string().trim().min(2).max
 {
   "company_id": "6397f155-9028-4dd6-be4a-b0abec0dbbb4",
   "role": "Backend Developer",
-  "text": "Nimbus Systems is hiring a Backend Developer (2027 batch). Must have: Java, Spring Boot, SQL and REST APIs. Good to have: Docker, Redis and Kafka, plus exposure to Quantum Basket Weaving. Eligibility: B.E. Computer Engineering or IT, minimum CGPA 7.0, no active backlogs. CTC 9.5 LPA, Pune. Rounds: online test, technical interview, HR interview."
+  "text": "Frappe is hiring a Backend Developer (2027 batch). Must have: Java, Spring Boot, SQL and REST APIs. Good to have: Docker, Redis and Kafka, plus exposure to Quantum Basket Weaving. Eligibility: B.E. Computer Engineering or IT, minimum CGPA 7.0, no active backlogs. CTC 9.5 LPA, Pune. Rounds: online test, technical interview, HR interview."
 }
 ```
 
@@ -3961,7 +3961,7 @@ Which batch × branch fits this JD: per group counts, score ≥ 70, average scor
     "jd": {
       "id": "0db4c7b1-9536-4988-a140-6eadeb8add0a",
       "role": "Backend Developer",
-      "company": "Nimbus Systems"
+      "company": "Frappe"
     },
     "requirement": {
       "label": "Backend Developer",
@@ -4842,7 +4842,7 @@ const Body = z.object({ email: z.email().max(200), company_id: z.uuid(), drive_i
   "data": {
     "recruiter_id": "47658d34-aab8-4968-b827-8ef0ab3395e6",
     "created": true,
-    "company": "Nimbus Systems",
+    "company": "Frappe",
     "drives": [
       "cb0e279f-11c9-4c0f-8af4-c4283e5869fb"
     ],
@@ -6016,7 +6016,7 @@ const Query = z.object({ from: z.iso.date(), to: z.iso.date() }).strict()
       {
         "id": "drive:93eb8bed-dab4-4b75-a363-d391110401eb",
         "kind": "drive",
-        "title": "Kavach Fintech – Software Engineer",
+        "title": "Jio Star – Software Engineer",
         "date": "2026-12-18",
         "ref": "93eb8bed-dab4-4b75-a363-d391110401eb"
       },

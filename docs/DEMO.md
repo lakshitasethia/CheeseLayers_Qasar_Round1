@@ -6,7 +6,7 @@ All accounts use the password in `DEMO_PASSWORD` (default `Quasar@2026`). The ro
 |---|---|---|
 | `rahul@sie.demo` | student (the hero), Sanghvi Institute of Engineering (SIE), CSE 2027 | steps 1–2 |
 | `officer@sie.demo` | placement officer, SIE | steps 3–5, 7 |
-| `recruiter@nimbus.demo` | recruiter, Nimbus Systems | step 6 |
+| `recruiter@nimbus.demo` | recruiter, Frappe | step 6 |
 | `univ@mtu.demo` | university admin | step 7 |
 | `officer@wit.demo` | officer at College B (WIT) | step 7 (isolation) |
 | `admin@sie.demo`, `coord.cse@sie.demo` | college admin, CSE department coordinator | optional |
@@ -23,10 +23,10 @@ npm run reset:demo     # reseed + demo:check; every row must be ✅
 
 Expected starting state, all checked by `demo:check`:
 - **Rahul**:
-  - Orbitly Labs: **ineligible, "CGPA 7.4 < 7.5 (rule v2)"**, no appeal.
+  - ZS Associates: **ineligible, "CGPA 7.4 < 7.5 (rule v2)"**, no appeal.
   - Skills: **SQL verified**, **Docker claimed**.
   - Mock report: weak on Docker and problem-solving.
-- **Kavach Fintech – Analyst**: the gender impact ratio is **0.54**, so it is flagged.
+- **Jio Star – Analyst**: the gender impact ratio is **0.54**, so it is flagged.
 - **Workshops**: SQL Bootcamp, 60% → 25% of CSE-2027 missing SQL.
 - **Approvals**: at least 3 pending.
 
@@ -43,7 +43,7 @@ Placement data today lives in Excel files and PDF resumes. Nobody can tell wheth
    2. **Live push.** Split `LIVE_PUSH_DOCKERFILE.txt` into `Dockerfile` and `.dockerignore`, then commit and push (the exact commands are in its README).
    3. Submit the URL again (`POST /api/students/me/path/tasks/:id/complete {repo_url}`): **Docker turns Verified** live.
    - Alternative: the Docker quiz (`POST /api/students/me/quiz/start {skill: "docker"}`, then submit). A score of 80% or more verifies it.
-6. **Drives** (`GET /api/students/me/drives`): Nimbus is eligible, with the reason. **Orbitly is ineligible: "CGPA 7.4 < 7.5 (rule v2)"**. File an appeal (`POST /api/students/me/appeals`).
+6. **Drives** (`GET /api/students/me/drives`): Frappe is eligible, with the reason. **ZS Associates is ineligible: "CGPA 7.4 < 7.5 (rule v2)"**. File an appeal (`POST /api/students/me/appeals`).
 7. **Resume**: download the PDF (`/api/students/me/resume.pdf`, verified skills only, no email), or *Open in Overleaf*.
 
 ## 3. Officer: insight (1.5 min), `officer@sie.demo`
@@ -54,9 +54,9 @@ Placement data today lives in Excel files and PDF resumes. Nobody can tell wheth
 
 ## 4. Officer: drive with fairness and audit (1.5 min)
 1. **JD upload** (`POST /api/officer/jds`) → batch match (`GET /api/officer/jds/:id/batch-match`).
-2. **AI shortlist** for Nimbus (`POST /api/officer/drives/:id/propose-shortlist`): a pending approval, ranked with reasons. Approve it.
-3. **Fairness** for Kavach Fintech – Analyst (`GET /api/officer/fairness?drive_id=…`): the **gender impact ratio is 0.54**, flagged red, with a p-value. Acknowledge the fairness review in the queue.
-4. **Appeals inbox**: resolve Rahul's appeal (`POST /api/officer/appeals/:id/resolve`). His Orbitly card updates.
+2. **AI shortlist** for Frappe (`POST /api/officer/drives/:id/propose-shortlist`): a pending approval, ranked with reasons. Approve it.
+3. **Fairness** for Jio Star – Analyst (`GET /api/officer/fairness?drive_id=…`): the **gender impact ratio is 0.54**, flagged red, with a p-value. Acknowledge the fairness review in the queue.
+4. **Appeals inbox**: resolve Rahul's appeal (`POST /api/officer/appeals/:id/resolve`). His ZS Associates card updates.
 5. **Audit log** (`GET /api/audit`, then `GET /api/audit/verify`): the chain shows ✅. Every step above is in it.
 
 ## 5. Officer: company invites (1 min)
@@ -66,7 +66,7 @@ Placement data today lives in Excel files and PDF resumes. Nobody can tell wheth
 4. Optional: paste a company's email reply into **Parse reply** (`POST /api/officer/invites/parse-reply`). You get an editable draft; nothing is saved until you apply it.
 
 ## 6. Recruiter (30 s), `recruiter@nimbus.demo`
-1. **Search** for students with verified SQL and Python (`GET /api/recruiter/search?skills=sql,python`). The results come with match %, a "why" and public evidence. It only shows students who consented to share with Nimbus. Gender, category and contact details are never shown; filtering on gender returns 400.
+1. **Search** for students with verified SQL and Python (`GET /api/recruiter/search?skills=sql,python`). The results come with match %, a "why" and public evidence. It only shows students who consented to share with Frappe. Gender, category and contact details are never shown; filtering on gender returns 400.
 2. Open a profile (`GET /api/recruiter/students/:id`). The view is logged on the student's privacy page.
 3. Propose a shortlist (`POST /api/recruiter/drives/:id/shortlist`). It goes to the officer's approval queue.
 

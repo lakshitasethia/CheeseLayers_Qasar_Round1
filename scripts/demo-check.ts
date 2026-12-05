@@ -76,9 +76,9 @@ async function main() {
     add("hero", "Rahul exists", !!rahul);
     if (rahul) {
       const drives = await call("rahul@sie.demo", "/api/students/me/drives");
-      const orb = (drives.json?.data ?? []).find((d: { title: string }) => d.title.startsWith("Orbitly"));
+      const orb = (drives.json?.data ?? []).find((d: { title: string }) => d.title.startsWith("ZS Associates"));
       const reasons: string[] = orb?.decision?.reasons ?? [];
-      add("hero", 'Orbitly ineligible: "CGPA 7.4 < 7.5 (rule v2)"', orb?.decision?.eligible === false && reasons.includes("CGPA 7.4 < 7.5 (rule v2)"), reasons.join("; ") || `status ${drives.status}`);
+      add("hero", 'ZS Associates ineligible: "CGPA 7.4 < 7.5 (rule v2)"', orb?.decision?.eligible === false && reasons.includes("CGPA 7.4 < 7.5 (rule v2)"), reasons.join("; ") || `status ${drives.status}`);
       const appeals = (await db.from("appeals").select("id", { count: "exact", head: true }).eq("student_id", rahul.id)).count;
       add("hero", "no appeal filed", appeals === 0, `${appeals} appeals`);
       // The seed gives Rahul no applications; one made by hand (UI testing) doesn't break the script, so INFO, not FAIL.
@@ -91,11 +91,11 @@ async function main() {
     }
 
     // ── storyline data
-    const kavach = (await db.from("drives").select("id").eq("college_id", sie.id).eq("title", "Kavach Fintech – Analyst").maybeSingle()).data;
+    const kavach = (await db.from("drives").select("id").eq("college_id", sie.id).eq("title", "Jio Star – Analyst").maybeSingle()).data;
     const fair = kavach ? await call("officer@sie.demo", `/api/officer/fairness?drive_id=${kavach.id}`) : null;
     const f = fair?.json?.data?.stages?.find((s: { stage: string }) => s.stage === "shortlisted")?.attributes
       ?.find((a: { attribute: string }) => a.attribute === "gender")?.groups?.find((g: { group: string }) => g.group === "F");
-    add("story", "Kavach Analyst gender impact ratio ≈ 0.54 (flagged)", !!f?.flagged && Math.abs(f.impactRatio - 0.54) <= 0.02, f ? `ratio ${f.impactRatio}` : "drive or fairness data missing");
+    add("story", "Jio Star Analyst gender impact ratio ≈ 0.54 (flagged)", !!f?.flagged && Math.abs(f.impactRatio - 0.54) <= 0.02, f ? `ratio ${f.impactRatio}` : "drive or fairness data missing");
     const pending = (await db.from("approvals").select("id", { count: "exact", head: true }).eq("college_id", sie.id).eq("status", "pending")).count ?? 0;
     add("story", "≥ 3 pending approvals in the queue", pending >= 3, `${pending} pending`);
     const boot = (await db.from("workshops").select("before_pct, after_pct").eq("college_id", sie.id).like("title", "SQL Bootcamp%").maybeSingle()).data;

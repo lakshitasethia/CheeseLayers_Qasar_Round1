@@ -252,7 +252,7 @@ async function main() {
     check("unknown source type → 400", (await api(TESTER, "PATCH", "/api/students/me/sources/myspace", { consent_on: false })).status === 400);
 
     // ── share consent (RLS-bound upsert)
-    const nimbus = (await admin.from("companies").select("id").eq("name", "Nimbus Systems").single()).data!;
+    const nimbus = (await admin.from("companies").select("id").eq("name", "Frappe").single()).data!;
     const share = await api(TESTER, "PUT", `/api/students/me/share-consents/${nimbus.id}`, { granted: true });
     check("share consent upsert", share.status === 200 && share.body.data.granted === true, share.body);
     cleanup.push(() => admin.from("share_consents").delete().eq("student_id", testerId).eq("company_id", nimbus.id));
@@ -374,14 +374,14 @@ async function main() {
     check("gap: unknown role → 400", (await api("rahul@sie.demo", "GET", "/api/students/me/gap?role=astronaut")).status === 400);
     const targets = await api("rahul@sie.demo", "GET", "/api/students/me/targets");
     const t0 = targets.body.data?.targets?.[0];
-    check("targets: Nimbus (upcoming backend drive) first, with gap list", targets.status === 200 && t0?.company.name === "Nimbus Systems"
+    check("targets: Frappe (upcoming backend drive) first, with gap list", targets.status === 200 && t0?.company.name === "Frappe"
       && Array.isArray(t0.match.missing) && targets.body.data.targets.length <= 8, targets.body.data?.targets?.map((t: { company: { name: string } }) => t.company.name));
     const prio = await api("rahul@sie.demo", "GET", "/api/students/me/priority-skills");
     check("priority skills ranked with reasons, none verified", prio.status === 200 && prio.body.data.items.length > 0
       && prio.body.data.items.every((i: { state: string; reason: string }) => i.state !== "verified" && i.reason.length > 0)
       && prio.body.data.items[0].priority >= prio.body.data.items[prio.body.data.items.length - 1].priority, prio.body);
     check("student cannot post JDs → 403", (await api("rahul@sie.demo", "POST", "/api/officer/jds", {})).status === 403);
-    const nimbusJd = (await admin.from("drives").select("jd_id").eq("college_id", sieId).eq("title", "Nimbus Systems – Backend Developer").single()).data!;
+    const nimbusJd = (await admin.from("drives").select("jd_id").eq("college_id", sieId).eq("title", "Frappe – Backend Developer").single()).data!;
     const t1 = Date.now();
     const bm = await api("officer@sie.demo", "GET", `/api/officer/jds/${nimbusJd.jd_id}/batch-match`);
     const ms = Date.now() - t1;
@@ -391,7 +391,7 @@ async function main() {
     const coordBm = await api("coord.cse@sie.demo", "GET", `/api/officer/jds/${nimbusJd.jd_id}/batch-match`);
     check("dept_coord batch-match only sees CSE", coordBm.status === 200 && coordBm.body.data.groups.every((g: { branch: string }) => g.branch === "CSE"), coordBm.body.data?.groups);
     check("officer@wit batch-match on SIE JD → 404", (await api("officer@wit.demo", "GET", `/api/officer/jds/${nimbusJd.jd_id}/batch-match`)).status === 404);
-    const jdText = "Nimbus Systems is hiring a Backend Developer (2027 batch). Must have: Java, Spring Boot, SQL and REST APIs. "
+    const jdText = "Frappe is hiring a Backend Developer (2027 batch). Must have: Java, Spring Boot, SQL and REST APIs. "
       + "Good to have: Docker, Redis and Kafka, plus exposure to Quantum Basket Weaving. Eligibility: B.E. Computer Engineering or IT, "
       + "minimum CGPA 7.0, no active backlogs. CTC 9.5 LPA, Pune. Rounds: online test, technical interview, HR interview.";
     const jdRes = await api("officer@sie.demo", "POST", "/api/officer/jds", { company_id: nimbus.id, role: "Backend Developer", text: jdText });
@@ -420,13 +420,13 @@ async function main() {
       await admin.from("students").update(testerStudent).eq("id", testerId);
     });
     // Read-only hero check (the mutating version runs on the tester below).
-    const rahulOrb = (await api("rahul@sie.demo", "GET", "/api/students/me/drives")).body.data?.find((d: { title: string }) => d.title.startsWith("Orbitly"));
-    check("Rahul ineligible for Orbitly: \"CGPA 7.4 < 7.5 (rule v2)\", no appeal", rahulOrb?.decision?.eligible === false
+    const rahulOrb = (await api("rahul@sie.demo", "GET", "/api/students/me/drives")).body.data?.find((d: { title: string }) => d.title.startsWith("ZS Associates"));
+    check("Rahul ineligible for ZS Associates: \"CGPA 7.4 < 7.5 (rule v2)\", no appeal", rahulOrb?.decision?.eligible === false
       && rahulOrb.decision.reasons.some((r: string) => r.includes("7.4 < 7.5")) && rahulOrb.decision.appeal === null, rahulOrb?.decision);
 
-    // ── Phase 8/9 run on "[TEST]" copies of the seeded Nimbus / Orbitly drives (same company, JD and rules), never the real ones.
+    // ── Phase 8/9 run on "[TEST]" copies of the seeded Frappe / ZS Associates drives (same company, JD and rules), never the real ones.
     const realDrive = async (title: string) => (await admin.from("drives").select("id, company_id, jd_id").eq("college_id", sieId).eq("title", title).single()).data!;
-    const [nimbusReal, orbitlyReal] = await Promise.all([realDrive("Nimbus Systems – Backend Developer"), realDrive("Orbitly Labs – Software Development Engineer")]);
+    const [nimbusReal, orbitlyReal] = await Promise.all([realDrive("Frappe – Backend Developer"), realDrive("ZS Associates – Software Development Engineer")]);
     const b27 = { field: "batch", op: "==", value: 2027 };
     const cseIt = { field: "branch", op: "in", value: ["CSE", "IT"] };
     const noBacklogs = { field: "active_backlogs", op: "==", value: 0 };
@@ -547,14 +547,14 @@ async function main() {
     });
     const myDrives = await api(TESTER, "GET", "/api/students/me/drives");
     const orb = myDrives.body.data?.find((d: { id: string }) => d.id === orbitly.id);
-    check("tester ineligible for Orbitly: \"CGPA 7.4 < 7.5 (rule v2)\"", myDrives.status === 200 && orb?.decision?.eligible === false
+    check("tester ineligible for ZS Associates: \"CGPA 7.4 < 7.5 (rule v2)\"", myDrives.status === 200 && orb?.decision?.eligible === false
       && orb.decision.ruleVersion === 2 && orb.decision.reasons.some((r: string) => r.includes("7.4 < 7.5")), orb ?? myDrives.body);
     const v2DecisionId = orb?.decision?.id as string;
     const appeal = await api(TESTER, "POST", "/api/students/me/appeals", { decision_id: v2DecisionId, reason: "My CGPA is 7.4, just below 7.5; I have verified SQL and Python projects." });
     check("appeal filed", appeal.status === 201 && appeal.body.data.status === "pending", appeal.body);
     check("second open appeal on the same decision → 409", (await api(TESTER, "POST", "/api/students/me/appeals",
       { decision_id: v2DecisionId, reason: "Please reconsider my application again." })).status === 409);
-    const nimbusDec = myDrives.body.data?.find((d: { title: string }) => d.title === "Nimbus Systems – Backend Developer")?.decision;
+    const nimbusDec = myDrives.body.data?.find((d: { title: string }) => d.title === "Frappe – Backend Developer")?.decision;
     check("appeal on an eligible decision → 409", (await api(TESTER, "POST", "/api/students/me/appeals",
       { decision_id: nimbusDec?.id, reason: "This should not be allowed at all." })).status === 409);
     const pendingAppeals = await api("officer@sie.demo", "GET", "/api/officer/appeals?status=pending");
@@ -565,7 +565,7 @@ async function main() {
     const resolved = await api("officer@sie.demo", "POST", `/api/officer/appeals/${appeal.body.data?.id}/resolve`, { decision: "approved", comment: "Strong verified projects" });
     check("officer approves appeal → override decision", resolved.status === 200 && !!resolved.body.data.overrideDecisionId, resolved.body);
     const afterAppeal = (await api(TESTER, "GET", "/api/students/me/drives")).body.data?.find((d: { id: string }) => d.id === orbitly.id);
-    check("/drives shows Orbitly eligible via override (rule v2)", afterAppeal?.decision?.eligible === true && afterAppeal.decision.viaOverride
+    check("/drives shows ZS Associates eligible via override (rule v2)", afterAppeal?.decision?.eligible === true && afterAppeal.decision.viaOverride
       && afterAppeal.decision.ruleVersion === 2, afterAppeal);
     check("/drives returns the LATEST decision: override id, comment, appeal approved", afterAppeal?.decision?.id === resolved.body.data?.overrideDecisionId
       && afterAppeal.decision.overrideComment === "Strong verified projects" && afterAppeal.decision.appeal?.status === "approved", afterAppeal?.decision);
@@ -741,19 +741,19 @@ async function main() {
       await admin.from("approvals").delete().eq("type", "fairness_review").gte("created_at", p14Start);
       await admin.from("notifications").delete().gte("created_at", p14Start).eq("title", "Approval needed: fairness review");
     });
-    const kavach = (await admin.from("drives").select("id").eq("college_id", sieId).eq("title", "Kavach Fintech – Analyst").single()).data!;
+    const kavach = (await admin.from("drives").select("id").eq("college_id", sieId).eq("title", "Jio Star – Analyst").single()).data!;
     const fk = await api("officer@sie.demo", "GET", `/api/officer/fairness?drive_id=${kavach.id}`);
     const fkShort = fk.body.data?.stages?.find((x: { stage: string }) => x.stage === "shortlisted");
     const fkAttr = (a: string) => fkShort?.attributes.find((x: { attribute: string }) => x.attribute === a);
     const fkF = fkAttr("gender")?.groups.find((g: { group: string }) => g.group === "F");
-    check("Kavach Fintech – Analyst: gender flagged, ratio ≈ 0.54, with p-value", fk.status === 200 && fkF?.flagged === true
+    check("Jio Star – Analyst: gender flagged, ratio ≈ 0.54, with p-value", fk.status === 200 && fkF?.flagged === true
       && Math.abs(fkF.impactRatio - 0.54) <= 0.02 && typeof fkF.pValue === "number", fkAttr("gender"));
-    check("Kavach Fintech – Analyst: category not flagged", fkAttr("category")?.flagged.length === 0 && fkAttr("category").worstRatio >= 0.8, fkAttr("category"));
+    check("Jio Star – Analyst: category not flagged", fkAttr("category")?.flagged.length === 0 && fkAttr("category").worstRatio >= 0.8, fkAttr("category"));
     check("fairness result carries methodology + consent coverage", /1607\.4\(D\)/.test(fk.body.data?.methodology) && fkShort?.consentCoverage > 0);
-    const fairDrive = (await admin.from("drives").select("id").eq("college_id", sieId).eq("title", "Kavach Fintech – Software Engineer").single()).data!;
+    const fairDrive = (await admin.from("drives").select("id").eq("college_id", sieId).eq("title", "Jio Star – Software Engineer").single()).data!;
     const ff = await api("officer@sie.demo", "GET", `/api/officer/fairness?drive_id=${fairDrive.id}`);
     const ffGC = (ff.body.data?.flags ?? []).filter((x: { attribute: string }) => x.attribute === "gender" || x.attribute === "category");
-    check("a fair drive (Kavach – Software Engineer): no gender/category flags", ff.status === 200 && ffGC.length === 0, ff.body.data?.flags);
+    check("a fair drive (Jio Star – Software Engineer): no gender/category flags", ff.status === 200 && ffGC.length === 0, ff.body.data?.flags);
     check("dept_coord / student can't run fairness → 403", (await api(COORD, "GET", `/api/officer/fairness?drive_id=${kavach.id}`)).status === 403
       && (await api(TESTER, "GET", "/api/officer/fairness/summary")).status === 403);
     check("officer@wit fairness on SIE drive → 404", (await api("officer@wit.demo", "GET", `/api/officer/fairness?drive_id=${kavach.id}`)).status === 404);
@@ -824,7 +824,7 @@ async function main() {
     check("univ_admin invites a college_admin into WIT; univ_admin → officer 403", uInv.status === 201 && uInv.body.data.college_id === witId
       && (await api("univ@mtu.demo", "POST", "/api/admin/users/invite", { email: qmail("uo"), full_name: "Q Officer", role: "officer", college_id: witId })).status === 403, uInv.body);
 
-    const nimbusRow = (await admin.from("drives").select("id, company_id").eq("college_id", sieId).eq("title", "Nimbus Systems – Backend Developer").single()).data!;
+    const nimbusRow = (await admin.from("drives").select("id, company_id").eq("college_id", sieId).eq("title", "Frappe – Backend Developer").single()).data!;
     const rInv = await api("officer@sie.demo", "POST", "/api/officer/recruiters/invite", { email: qmail("rec"), company_id: nimbusRow.company_id, drive_ids: [nimbusRow.id] });
     const rAccess = rInv.body.data?.recruiter_id ? (await admin.from("recruiter_access").select("drive_id, approved_by").eq("recruiter_id", rInv.body.data.recruiter_id)).data ?? [] : [];
     check("officer invites a recruiter: account + recruiters row + drive access + mail", rInv.status === 201 && rInv.body.data.created === true
@@ -847,7 +847,7 @@ async function main() {
       && (await api("officer@wit.demo", "PATCH", `/api/officer/students/${testerId}/academics-verify`, {})).status === 404);
 
     const dl = await api("officer@sie.demo", "GET", "/api/officer/drives");
-    const dlK = dl.body.data?.find((d: { title: string }) => d.title === "Kavach Fintech – Analyst");
+    const dlK = dl.body.data?.find((d: { title: string }) => d.title === "Jio Star – Analyst");
     check("GET /api/officer/drives: every drive with eligible/applied/shortlisted/offers counts", dl.status === 200 && dl.body.data.length >= 16
       && dl.body.data.every((d: { counts: Record<string, number> }) => ["eligible", "applied", "shortlisted", "offers"].every((k) => typeof d.counts[k] === "number"))
       && dlK?.counts.applied === 90 && dlK.counts.shortlisted === 39, dlK);
@@ -977,7 +977,7 @@ async function main() {
     }
 
     // ── Phase 17A: recruiter access, search, profile views, shortlist proposals, requirements (≤ 1 live LLM call).
-    // A throwaway qtest.* recruiter of Nimbus and a "[TEST]" drive; both are removed by the teardown.
+    // A throwaway qtest.* recruiter of Frappe and a "[TEST]" drive; both are removed by the teardown.
     {
       const p17Drive = await testDrive("[TEST] Recruiter search", nimbusReal, [[b27]]);
       const recEmail = qmail("rsearch");
@@ -1026,7 +1026,7 @@ async function main() {
       check("GET /api/recruiter/students/:id: verified skills with explanations, public evidence only", prof.status === 200 && prof.body.data.verifiedSkills.some((k: { slug: string; summary: string }) => k.slug === slug && k.summary)
         && prof.body.data.evidence.every((e: { type: string }) => !["upload", "mentor", "resume"].includes(e.type)) && !Object.keys(prof.body.data.student).some((k) => ["gender", "category", "dob", "email", "roll_no"].includes(k)), prof.body);
       const priv = await api(TESTER, "GET", "/api/students/me/privacy");
-      check("17: profile view shows on the student's privacy page (company + time)", priv.body.data?.profileViews?.[0]?.company === "Nimbus Systems"
+      check("17: profile view shows on the student's privacy page (company + time)", priv.body.data?.profileViews?.[0]?.company === "Frappe"
         && Date.now() - Date.parse(priv.body.data.profileViews[0].viewedAt) < 5 * 60_000, priv.body.data?.profileViews?.slice(0, 2));
       check("17: profile_viewed audited", ((await admin.from("audit_log").select("id").eq("action", "profile_viewed").eq("entity_id", testerId).eq("actor_id", recId)).data ?? []).length === 1);
       const hidden = (await admin.from("students").select("id").eq("college_id", sieId).eq("batch", 2027).neq("id", rahulId).neq("id", testerId)

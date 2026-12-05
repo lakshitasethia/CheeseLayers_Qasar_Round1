@@ -43,13 +43,13 @@ Nothing was pushed (in either repo); every commit is on local `main`. The final 
 ## 6. Final state
 - **test:cleanup:** nothing left.
 - **Rahul:**
-  - Orbitly ineligible: "CGPA 7.4 < 7.5 (rule v2)"; 0 appeals.
+  - ZS Associates ineligible: "CGPA 7.4 < 7.5 (rule v2)"; 0 appeals.
   - SQL verified, Python verified, Docker claimed.
 - **demo:check:** 43/43 PASS.
 
 ## Left for you
 1. **docker-api-demo on GitHub:** create a public, empty repo named `docker-api-demo` under the GitHub account linked to Rahul (`HERO_GITHUB_USERNAME`), then `git remote add origin … && git push -u origin main`. The README has the exact steps. Rehearse once: the first submit must give 422.
-2. **Rahul has 1 application not from the seed:** Kavach Fintech – Software Engineer, stage "applied", created 2026-12-04 by a UI action. It doesn't affect the script; demo:check shows it as INFO. `npm run reset:demo` clears it. Alternatively, keep it if you want it on stage.
+2. **Rahul has 1 application not from the seed:** Jio Star – Software Engineer, stage "applied", created 2026-12-04 by a UI action. It doesn't affect the script; demo:check shows it as INFO. `npm run reset:demo` clears it. Alternatively, keep it if you want it on stage.
 3. **The orphan Gmail sign-up:** run `npm run demo:prep` to see it, and `npm run demo:prep -- --delete <that email> --confirm` if you want it gone.
 4. **Push** both repos when you're ready (I didn't). On demo day, set `DEMO_FREEZE=1` on the deployment and redeploy.
 5. **report-6.md** was never written. This report and `docs/progress.md` (run 6 lines) cover Phases 16 and 18.

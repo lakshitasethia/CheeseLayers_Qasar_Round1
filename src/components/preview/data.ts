@@ -92,14 +92,14 @@ const drive = (id: string, company: string, role: string, ctc: number, day: numb
 /** Role slug of each drive's JD (seed UPCOMING list). */
 export const DRIVE_ROLE: Record<string, string> = { kavach: "fullstack", nimbus: "backend", orbitly: "sde", pixelcraft: "frontend" };
 export const DRIVES: Drive[] = [
-  drive("kavach", "Kavach Fintech", "Software Engineer", 8, 14, true, 1, []),
-  drive("nimbus", "Nimbus Systems", "Backend Developer", 9.5, 21, true, 1, []),
-  drive("orbitly", "Orbitly Labs", "Software Development Engineer", 14, 28, false, 2, ["CGPA 7.4 < 7.5 (rule v2)"]),
-  drive("pixelcraft", "Pixelcraft Studios", "Frontend Developer", 7, 35, true, 1, []),
+  drive("kavach", "Jio Star", "Software Engineer", 8, 14, true, 1, []),
+  drive("nimbus", "Frappe", "Backend Developer", 9.5, 21, true, 1, []),
+  drive("orbitly", "ZS Associates", "Software Development Engineer", 14, 28, false, 2, ["CGPA 7.4 < 7.5 (rule v2)"]),
+  drive("pixelcraft", "Nomura", "Frontend Developer", 7, 35, true, 1, []),
 ];
 
 export const NOTIFICATIONS: Notification[] = [
-  { id: "n1", title: "Eligibility checked for 4 drives", body: "You're eligible for Kavach Fintech, Nimbus Systems and Pixelcraft Studios.", link: "/student/drives", read: false, created_at: daysFromNow(-2) },
+  { id: "n1", title: "Eligibility checked for 4 drives", body: "You're eligible for Jio Star, Frappe and Nomura.", link: "/student/drives", read: false, created_at: daysFromNow(-2) },
   { id: "n2", title: "JavaScript proof expires soon", body: "Your JavaScript evidence is almost 12 months old. Push new work or take the quiz.", link: "/student/skills", read: false, created_at: daysFromNow(-1) },
 ];
 

@@ -376,8 +376,8 @@ export function generate(skillId: Map<string, string>, env: { hero: Record<"gith
 
   // Companies (College A)
   const COMPANIES: [string, string][] = [
-    ["Nimbus Systems", "product"], ["Kavach Fintech", "fintech"], ["Orbitly Labs", "product"], ["Tensorleaf Analytics", "analytics"],
-    ["Pixelcraft Studios", "product"], ["Cloudnine Infra", "IT services"], ["Ferrovia Engineering", "core engineering"], ["Quantiv Labs", "IT services"],
+    ["Frappe", "product"], ["Jio Star", "media"], ["ZS Associates", "consulting"], ["TCS Prime", "analytics"],
+    ["Nomura", "financial services"], ["LPL Financial", "financial services"], ["Purplle", "e-commerce"], ["Quantiphi", "analytics"],
     ["Bluepeak Technologies", "IT services"], ["Sahyadri Softworks", "IT services"], ["Indus Dataworks", "analytics"], ["Vayu Mobility", "core engineering"],
     ["Lumen Health Tech", "product"], ["Arcadia Consulting", "IT services"], ["Konkan Logistics Tech", "product"], ["Zenith Payments", "fintech"],
     ["Trident Motors", "core engineering"], ["Mitra Retail Tech", "product"], ["Granite Infosystems", "IT services"], ["Saffron Cloud", "IT services"],
@@ -393,8 +393,8 @@ export function generate(skillId: Map<string, string>, env: { hero: Record<"gith
   }
   const recruiterId = uuid();
   user(recruiterId, "recruiter@nimbus.demo", "recruiter", { college_id: null, university_id: null },
-    { college_id: null, university_id: null, dept: null, full_name: `${faker.person.firstName()} ${faker.person.lastName()}` }, "Recruiter, Nimbus Systems");
-  add("recruiters", { id: recruiterId, company_id: company.get("Nimbus Systems")!.id, created_at: at(-30) });
+    { college_id: null, university_id: null, dept: null, full_name: `${faker.person.firstName()} ${faker.person.lastName()}` }, "Recruiter, Frappe");
+  add("recruiters", { id: recruiterId, company_id: company.get("Frappe")!.id, created_at: at(-30) });
 
   // Current students (College A): 300 = 180 × 2027 + 120 × 2028
   const current: Student[] = [];
@@ -503,15 +503,15 @@ export function generate(skillId: Map<string, string>, env: { hero: Record<"gith
   // Upcoming drives: 4 open (eligibility computed), 4 scheduled (computed live in the demo)
   const b27 = R.batch(2027);
   const UPCOMING = [
-    { co: "Nimbus Systems", role: "Backend Developer", slug: "backend", ctc: 9.5, day: 21, status: "published", rules: [[R.cgpa(7), R.noBacklogs, R.branch("CSE", "IT", "DS"), b27]] },
-    { co: "Orbitly Labs", role: "Software Development Engineer", slug: "sde", ctc: 14, day: 28, status: "published",
+    { co: "Frappe", role: "Backend Developer", slug: "backend", ctc: 9.5, day: 21, status: "published", rules: [[R.cgpa(7), R.noBacklogs, R.branch("CSE", "IT", "DS"), b27]] },
+    { co: "ZS Associates", role: "Software Development Engineer", slug: "sde", ctc: 14, day: 28, status: "published",
       rules: [[R.cgpa(8), R.noBacklogs, R.branch("CSE", "IT"), b27], [R.cgpa(7.5), R.noBacklogs, R.branch("CSE", "IT"), b27]] },
-    { co: "Kavach Fintech", role: "Software Engineer", slug: "fullstack", ctc: 8, day: 14, status: "published", rules: [[R.cgpa(6.5), R.maxBacklogs(1), R.branch("CSE", "IT", "DS", "EXTC"), b27]] },
-    { co: "Pixelcraft Studios", role: "Frontend Developer", slug: "frontend", ctc: 7, day: 35, status: "published", rules: [[R.cgpa(6.5), R.noBacklogs, R.branch("CSE", "IT"), b27]] },
-    { co: "Tensorleaf Analytics", role: "Data Analyst", slug: "data-analyst", ctc: 6.5, day: 42, status: "scheduled", rules: [[R.cgpa(6.5), b27, R.skill("sql"), R.skill("python")]] },
-    { co: "Cloudnine Infra", role: "DevOps Engineer", slug: "devops-cloud", ctc: 8.5, day: 49, status: "scheduled", rules: [[R.cgpa(7), R.noBacklogs, b27, R.skill("docker"), R.skill("linux")]] },
-    { co: "Ferrovia Engineering", role: "Graduate Engineer Trainee", slug: "data-analyst", ctc: 5.5, day: 56, status: "scheduled", rules: [[R.cgpa(6), R.branch("MECH", "EXTC"), b27, R.skill("excel")]] },
-    { co: "Quantiv Labs", role: "QA Automation Engineer", slug: "qa-automation", ctc: 6, day: 70, status: "scheduled", rules: [[R.cgpa(6), R.maxBacklogs(1), b27, R.skill("sql")]] },
+    { co: "Jio Star", role: "Software Engineer", slug: "fullstack", ctc: 8, day: 14, status: "published", rules: [[R.cgpa(6.5), R.maxBacklogs(1), R.branch("CSE", "IT", "DS", "EXTC"), b27]] },
+    { co: "Nomura", role: "Frontend Developer", slug: "frontend", ctc: 7, day: 35, status: "published", rules: [[R.cgpa(6.5), R.noBacklogs, R.branch("CSE", "IT"), b27]] },
+    { co: "TCS Prime", role: "Data Analyst", slug: "data-analyst", ctc: 6.5, day: 42, status: "scheduled", rules: [[R.cgpa(6.5), b27, R.skill("sql"), R.skill("python")]] },
+    { co: "LPL Financial", role: "DevOps Engineer", slug: "devops-cloud", ctc: 8.5, day: 49, status: "scheduled", rules: [[R.cgpa(7), R.noBacklogs, b27, R.skill("docker"), R.skill("linux")]] },
+    { co: "Purplle", role: "Graduate Engineer Trainee", slug: "data-analyst", ctc: 5.5, day: 56, status: "scheduled", rules: [[R.cgpa(6), R.branch("MECH", "EXTC"), b27, R.skill("excel")]] },
+    { co: "Quantiphi", role: "QA Automation Engineer", slug: "qa-automation", ctc: 6, day: 70, status: "scheduled", rules: [[R.cgpa(6), R.maxBacklogs(1), b27, R.skill("sql")]] },
   ];
   const final = current.filter((s) => s.batch === 2027);
   const upcoming = UPCOMING.map((d) => ({ ...addDrive(A, company.get(d.co)!, officerA, d), status: d.status }));
@@ -529,7 +529,7 @@ export function generate(skillId: Map<string, string>, env: { hero: Record<"gith
     { co: "Granite Infosystems", role: "Systems Engineer", slug: "sde", ctc: 4.2, day: -170 },
     { co: "Bluepeak Technologies", role: "Graduate Engineer – IT Services", slug: "sde", ctc: 4.5, day: -140 },
     { co: "Sahyadri Softworks", role: "Associate Software Engineer", slug: "fullstack", ctc: 5.5, day: -110 },
-    { co: "Kavach Fintech", role: "Analyst", slug: "data-analyst", ctc: 7, day: -80, fairness: true },
+    { co: "Jio Star", role: "Analyst", slug: "data-analyst", ctc: 7, day: -80, fairness: true },
     { co: "Indus Dataworks", role: "Data Engineer", slug: "data-scientist-ml", ctc: 9, day: -50 },
     { co: "Zenith Payments", role: "Backend Engineer", slug: "backend", ctc: 12, day: -25 },
   ];
@@ -599,7 +599,7 @@ export function generate(skillId: Map<string, string>, env: { hero: Record<"gith
     }
   }
 
-  // Recruiter (Nimbus): approved access to the Nimbus drive; 70% of its eligible students consent to share.
+  // Recruiter (Frappe): approved access to the Frappe drive; 70% of its eligible students consent to share.
   const nimbus = upcoming[0];
   add("recruiter_access", { id: uuid(), college_id: A.id, recruiter_id: recruiterId, drive_id: nimbus.drive.id, approved_by: officerA, approved_at: at(-1), created_at: at(-2) });
   for (const s of final) {
