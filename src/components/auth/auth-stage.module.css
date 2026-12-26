@@ -58,8 +58,9 @@
 .photoOn {
   opacity: 1;
 }
-/* The log-in group photo has its people along the bottom edge. Zoomed from that edge, they rise into the middle of the panel, clear of the caption. */
+/* The log-in group photo is tall, with its people in the lower half: crop low enough that their faces sit between the logo and the caption. */
 .photoLogin {
+  object-position: 50% 57%;
   transform: scale(1.28);
   transform-origin: 55% 100%;
 }
