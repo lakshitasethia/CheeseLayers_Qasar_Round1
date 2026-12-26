@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { api, ApiError, errorText, useApi } from "@/components/api-client";
+import { FileText } from "@/components/icons";
+import { PREVIEW } from "@/components/preview/flag";
 import { ROLES } from "@/components/student/labels";
 import { useMe } from "@/components/student/shell";
 import type { Student } from "@/components/student/types";
@@ -89,6 +91,7 @@ export default function ProfileView() {
       <PageHeader
         title="Profile"
         lede="Drives check your eligibility against these details. Your college confirms your academic record, so once it's on file you need your T&P officer's permission to change it."
+        actions={st && !PREVIEW && <ResumeButton name={st.full_name} />}
       />
       <form className={s.form} onSubmit={submit}>
         {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
@@ -192,6 +195,40 @@ export default function ProfileView() {
         </div>
       </form>
     </>
+  );
+}
+
+/** One click: the server builds the PDF from the saved profile (verified skills, projects, achievements). */
+function ResumeButton({ name }: { name: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function download() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/students/me/resume.pdf?include_contact=true");
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error?.message ?? "Couldn't make your resume. Try again.");
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${name} resume.pdf`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={download} disabled={busy}>
+        <FileText size={16} /> {busy ? "Making your resume…" : "Download resume"}
+      </button>
+      {error && <Notice kind="alert">{error}</Notice>}
+    </div>
   );
 }
 

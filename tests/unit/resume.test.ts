@@ -32,6 +32,13 @@ describe("resume engine", () => {
     expect(d.skills.claimed).toEqual(["React"]);
     expect(d.header.email).toBe("x@example.invalid");
   });
+  it("puts one LeetCode line and Codeforces ahead of a long list of certificates", () => {
+    const certs = Array.from({ length: 7 }, (_, i) => ({ type: "badge", title: `Badge ${i}`, url: null, meta: {} }));
+    const d = buildResume({ ...input, evidence: [...certs, ...input.evidence, { type: "leetcode", title: null, url: null, meta: { totalSolved: 12 } },
+      { type: "codeforces", title: null, url: null, meta: { rating: 864 } }] });
+    expect(d.achievements).toHaveLength(6);
+    expect(d.achievements.slice(0, 3)).toEqual(["Solved 64 problems on LeetCode", "Codeforces rating 864", "Badge 0"]);
+  });
   it("escapes LaTeX specials and renders sections", () => {
     expect(escapeLatex("a & b 100% $5 #1 x_y {z} ~ ^ \\")).toBe("a \\& b 100\\% \\$5 \\#1 x\\_y \\{z\\} \\textasciitilde{} \\textasciicircum{} \\textbackslash{}");
     const tex = toLatex(buildResume(input));

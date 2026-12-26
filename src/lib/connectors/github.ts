@@ -76,13 +76,13 @@ export async function fetchGithub(handle: string): Promise<GithubResult & { sour
   return withFixture("github", handle, () => fetchGithubLive(handle));
 }
 
-type Gh = <T>(p: string) => Promise<{ status: number; body: T } | null>;
+type Gh = <T>(p: string, fresh: boolean) => Promise<{ status: number; body: T } | null>;
 
 /** Server-token GitHub client; `low` flips once the rate limit nears the floor (callers return partial results). */
-function client(fresh = false) {
+function client() {
   const headers = { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
   const state = { low: false, warnings: [] as string[] };
-  const gh: Gh = async <T>(p: string) => {
+  const gh: Gh = async <T>(p: string, fresh: boolean) => {
     if (state.low) return null;
     const r = await fetchJSON<T>(`${API}${p}`, { headers, ttlHours: TTL, fresh });
     const remaining = Number(r.headers?.get("x-ratelimit-remaining"));
@@ -96,10 +96,10 @@ function client(fresh = false) {
 }
 
 /** Languages, interesting files, dependency names and the handle's own commit history for one repo. */
-async function repoDetail(r: ApiRepo, handle: string, gh: Gh, state: { low: boolean }, fresh = false): Promise<GithubRepo> {
+async function repoDetail(r: ApiRepo, handle: string, gh: Gh, state: { low: boolean }, fresh: boolean): Promise<GithubRepo> {
   const base = `/repos/${r.full_name}`;
-  const langs = (await gh<Record<string, number>>(`${base}/languages`))?.body ?? {};
-  const tree = await gh<{ tree?: { path: string; type: string }[] }>(`${base}/git/trees/${encodeURIComponent(r.default_branch)}?recursive=1`);
+  const langs = (await gh<Record<string, number>>(`${base}/languages`, fresh))?.body ?? {};
+  const tree = await gh<{ tree?: { path: string; type: string }[] }>(`${base}/git/trees/${encodeURIComponent(r.default_branch)}?recursive=1`, fresh);
   const paths = (tree?.status === 200 ? tree.body.tree ?? [] : []).filter((t) => t.type === "blob" || t.type === "tree").map((t) => t.path);
   const files = paths.filter(interesting).slice(0, 200);
 
@@ -111,7 +111,7 @@ async function repoDetail(r: ApiRepo, handle: string, gh: Gh, state: { low: bool
     if (raw.status === 200 && typeof raw.body === "string") parseDeps(file, raw.body).forEach((d) => deps.add(d));
   }
 
-  const commits = await gh<{ commit: { author: { date: string } | null } }[]>(`${base}/commits?author=${encodeURIComponent(handle)}&per_page=100`);
+  const commits = await gh<{ commit: { author: { date: string } | null } }[]>(`${base}/commits?author=${encodeURIComponent(handle)}&per_page=100`, fresh);
   const dates = (commits?.status === 200 && Array.isArray(commits.body) ? commits.body : [])
     .map((c) => c.commit.author?.date).filter((d): d is string => !!d).sort();
   const coherence = coherenceOf(dates, Object.values(langs).reduce((a, b) => a + b, 0));
@@ -125,14 +125,16 @@ async function repoDetail(r: ApiRepo, handle: string, gh: Gh, state: { low: bool
 
 async function fetchGithubLive(handle: string): Promise<GithubResult> {
   const { gh, state } = client();
-  const list = await gh<ApiRepo[]>(`/users/${encodeURIComponent(handle)}/repos?per_page=30&sort=pushed&type=owner`);
+  const list = await gh<ApiRepo[]>(`/users/${encodeURIComponent(handle)}/repos?per_page=30&sort=pushed&type=owner`, true);
   if (!list || list.status === 404) throw new ConnectorError(404, `GitHub user ${handle} not found`);
   if (list.status !== 200 || !Array.isArray(list.body)) throw new ConnectorError(list.status, `GitHub repos: HTTP ${list.status}`);
   const own = list.body.filter((r) => !r.fork).sort((a, b) => b.pushed_at.localeCompare(a.pushed_at));
 
   const repos: GithubRepo[] = [];
   for (const r of own.slice(0, DETAIL_REPOS)) {
-    repos.push(await repoDetail(r, handle, gh, state));
+    // Cached details are at most TTL old, so they can only be out of date for a repo pushed within the TTL.
+    const fresh = Date.now() - Date.parse(r.pushed_at) < TTL * 3600_000;
+    repos.push(await repoDetail(r, handle, gh, state, fresh));
     if (state.low) break;
   }
   return { handle, profileUrl: `https://github.com/${handle}`, repos, skippedForks: list.body.length - own.length, warnings: state.warnings };
@@ -149,8 +151,8 @@ export async function fetchRepo(owner: string, name: string): Promise<GithubRepo
     const json = await readFile(file, "utf8").catch(() => null);
     if (json) return { fork: false, ...(JSON.parse(json) as GithubRepo), source: "fixture" };
   }
-  const { gh, state } = client(true);
-  const r = await gh<ApiRepo>(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`);
+  const { gh, state } = client();
+  const r = await gh<ApiRepo>(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`, true);
   if (!r || r.status === 404) throw new ConnectorError(404, `GitHub repo ${owner}/${name} not found (is it public?)`);
   if (r.status !== 200) throw new ConnectorError(r.status, `GitHub repo: HTTP ${r.status}`);
   return { ...(await repoDetail(r.body, owner, gh, state, true)), fork: r.body.fork, source: "live" };

@@ -12,6 +12,9 @@ export class ConnectorError extends Error {
   }
 }
 
+/** Profiles a student syncs by hand: only long enough to absorb repeat clicks, so "Sync now" shows what they just did. */
+export const SYNC_TTL_HOURS = 1 / 60;
+
 type FetchOpts = {
   method?: "GET" | "POST";
   headers?: Record<string, string>;

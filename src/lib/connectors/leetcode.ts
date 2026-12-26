@@ -1,5 +1,5 @@
 // LeetCode public GraphQL: solved counts by difficulty and topic tag, profile "About me" (for the bio-code).
-import { ConnectorError, fetchJSON, withFixture } from "./http";
+import { ConnectorError, fetchJSON, SYNC_TTL_HOURS, withFixture } from "./http";
 
 const QUERY = `query q($username: String!) {
   matchedUser(username: $username) {
@@ -42,7 +42,7 @@ async function fetchLeetcodeLive(handle: string, fresh = false): Promise<Leetcod
     method: "POST",
     headers: { "Content-Type": "application/json", Referer: "https://leetcode.com" },
     body: JSON.stringify({ query: QUERY, variables: { username: handle } }),
-    ttlHours: 12,
+    ttlHours: SYNC_TTL_HOURS,
     fresh,
   });
   const u = r.body?.data?.matchedUser;

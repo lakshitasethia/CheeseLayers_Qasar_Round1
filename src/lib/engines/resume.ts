@@ -67,12 +67,15 @@ export function buildResume(input: ResumeInput): ResumeData {
     .slice(0, 4)
     .map((p) => ({ name: p.name, description: p.description, tech: p.tech, url: p.url }));
 
+  // Coding profiles come first, so a long list of certificates can't push them past the cut.
   const achievements: string[] = [];
+  const solved = Math.max(0, ...input.evidence.map((e) => (e.type === "leetcode" && num(e.meta?.totalSolved)) || 0));
+  if (solved) achievements.push(`Solved ${solved} problems on LeetCode`);
+  const certs: string[] = [];
   for (const e of input.evidence) {
     const m = e.meta ?? {};
-    if (e.type === "leetcode" && num(m.totalSolved)) achievements.push(`Solved ${m.totalSolved} problems on LeetCode`);
-    else if (e.type === "codeforces" && num(m.rating)) achievements.push(`Codeforces rating ${m.rating}${num(m.maxRating) ? ` (max ${m.maxRating})` : ""}`);
-    else if ((e.type === "badge" || e.type === "cert") && e.title && m.owner_verified !== false) achievements.push(e.title.replace(/^(Credly badge|Coursera certificate):\s*/, (_, p: string) => (p.startsWith("Credly") ? "Credly badge: " : "Coursera: ")));
+    if (e.type === "codeforces" && num(m.rating)) achievements.push(`Codeforces rating ${m.rating}${num(m.maxRating) ? ` (max ${m.maxRating})` : ""}`);
+    else if ((e.type === "badge" || e.type === "cert") && e.title && m.owner_verified !== false) certs.push(e.title.replace(/^(Credly badge|Coursera certificate):\s*/, (_, p: string) => (p.startsWith("Credly") ? "Credly badge: " : "Coursera: ")));
   }
 
   return {
@@ -88,7 +91,7 @@ export function buildResume(input: ResumeInput): ResumeData {
       claimed: input.includeClaimed ? input.skills.filter((s) => s.state !== "verified").map((s) => s.name).sort() : [],
     },
     projects,
-    achievements: [...new Set(achievements)].slice(0, 6),
+    achievements: [...new Set([...achievements, ...certs])].slice(0, 6),
     tailoredFor: input.requirement?.label ?? null,
   };
 }

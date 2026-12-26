@@ -1,5 +1,5 @@
 // Codeforces official API: rating, contests, tags of accepted problems, profile fields (for the bio-code).
-import { ConnectorError, fetchJSON, withFixture } from "./http";
+import { ConnectorError, fetchJSON, SYNC_TTL_HOURS, withFixture } from "./http";
 
 type Cf<T> = { status: "OK" | "FAILED"; comment?: string; result: T };
 type Info = { handle: string; rating?: number; maxRating?: number; rank?: string; firstName?: string; lastName?: string; organization?: string; city?: string };
@@ -16,7 +16,7 @@ export async function fetchCodeforces(handle: string, opts: { fresh?: boolean } 
 }
 
 async function cf<T>(method: string, query: string, fresh: boolean): Promise<T> {
-  const r = await fetchJSON<Cf<T>>(`https://codeforces.com/api/${method}?${query}`, { ttlHours: 12, fresh });
+  const r = await fetchJSON<Cf<T>>(`https://codeforces.com/api/${method}?${query}`, { ttlHours: SYNC_TTL_HOURS, fresh });
   if (r.body?.status !== "OK") {
     const notFound = /not found/i.test(r.body?.comment ?? "");
     throw new ConnectorError(notFound ? 404 : r.status || 502, `Codeforces ${method}: ${r.body?.comment ?? `HTTP ${r.status}`}`);

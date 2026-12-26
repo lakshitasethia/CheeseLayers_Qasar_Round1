@@ -1,5 +1,5 @@
 // Credly badges and Coursera certificates. Ownership = recipient/learner name matches the student (nameMatch ≥ 0.8).
-import { ConnectorError, fetchJSON, fetchText, pageMeta } from "./http";
+import { ConnectorError, fetchJSON, fetchText, pageMeta, SYNC_TTL_HOURS } from "./http";
 
 const TTL = 24;
 
@@ -15,7 +15,7 @@ type CredlyBadge = {
 
 /** Credly username → badges via the public badges.json; throws ConnectorError if that endpoint is unavailable. */
 export async function fetchCredlyUser(username: string): Promise<Badge[]> {
-  const r = await fetchJSON<{ data?: CredlyBadge[] }>(`https://www.credly.com/users/${encodeURIComponent(username)}/badges.json`, { ttlHours: TTL });
+  const r = await fetchJSON<{ data?: CredlyBadge[] }>(`https://www.credly.com/users/${encodeURIComponent(username)}/badges.json`, { ttlHours: SYNC_TTL_HOURS });
   if (r.status !== 200 || !Array.isArray(r.body?.data)) {
     throw new ConnectorError(r.status === 200 ? 502 : r.status, `Credly profile ${username}: HTTP ${r.status} — submit badge share URLs instead`);
   }
