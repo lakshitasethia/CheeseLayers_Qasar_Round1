@@ -8,7 +8,7 @@ import { buildTasks, checkBrief, rankSkills, toGraph, type Graph, type TaskKind 
 import { requirementFromRole } from "@/lib/engines/matching";
 import { marketTrends } from "@/lib/placement";
 import { loadSkills } from "@/lib/skill-views";
-import { onEvidenceChanged, skillIdMap } from "@/lib/skills";
+import { onEvidenceChanged, restoreSkills, skillIdMap } from "@/lib/skills";
 import { getStaticData } from "@/lib/static-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -150,6 +150,7 @@ async function checkProject(studentId: string, collegeId: string, slug: string, 
       owner_verified: true, description: repo.description, stars: repo.stars, pushedAt: repo.pushedAt, sizeKb: repo.sizeKb, fetchedFrom: repo.source, pathBrief: slug } },
     { onConflict: "student_id,url" }).select("id").single();
   if (error) throw new Error(`evidence upsert: ${error.message}`);
+  await restoreSkills(studentId, [slug]);
   await onEvidenceChanged(studentId, `learning path project: ${slug}`);
   const { data: skill } = await db().from("student_skills").select("state, explanation, skills!inner(slug)").eq("student_id", studentId).eq("skills.slug", slug).maybeSingle();
   const verified = skill?.state === "verified";

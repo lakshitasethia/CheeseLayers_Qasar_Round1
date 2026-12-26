@@ -24,6 +24,7 @@ type State = {
   student: Student; sources: Source[]; skills: SkillView[]; evidence: (Evidence & { source: string })[]; drives: Drive[]; notifications: Notification[];
   mocks: Mock[]; quizzes: Record<string, { skill: string; ids: string[]; done: boolean }>; shares: { companyId: string; company: string; granted: boolean; updatedAt: string }[];
   codes: Record<string, string>;
+  editAccess?: { status: "pending" | "allowed" | "used"; reason: string; requested_at: string };
 };
 
 const KEY = "placify-preview-v1";
@@ -235,9 +236,16 @@ function completeMock(m: Mock) {
 const driveById = (id: string) => st().drives.find((d) => d.id === id) ?? fail(404, "Drive not found");
 
 /** Preview stand-ins for what an officer does in the real product (officer screens aren't built yet). */
-export function officerAction(kind: "approve-appeal" | "reject-appeal" | "advance" | "reset") {
+export function officerAction(kind: "approve-appeal" | "reject-appeal" | "allow-edit" | "advance" | "reset") {
   if (kind === "reset") return resetPreview();
   const s = st();
+  if (kind === "allow-edit") {
+    if (s.editAccess?.status !== "pending") return "No pending edit request. Send one from the Profile page first.";
+    s.editAccess.status = "allowed";
+    notify("You can edit your on-file details once", "Your T&P officer allowed it. Check everything before you save: your details lock again after one save.", "/student/profile");
+    save();
+    return "Officer allowed one-time access to edit on-file details.";
+  }
   if (kind === "approve-appeal" || kind === "reject-appeal") {
     const d = s.drives.find((x) => x.decision?.appeal?.status === "pending");
     if (!d?.decision?.appeal) return "No pending appeal. File one on the Drives page first.";
@@ -312,7 +320,7 @@ export async function previewApi(method: string, rawPath: string, body: unknown)
     const k = s.skills.find((x) => x.slug === r![1]);
     if (method === "GET") return k ? { ...k, history: history(k) } : fail(404, `No ${r[1]} skill on your profile`);
     if (method === "DELETE") {
-      if (!k || k.state !== "claimed" || k.origin !== "self") fail(409, "Only skills you claimed yourself and that are still unverified can be removed");
+      if (!k) fail(404, `No ${r[1]} skill on your profile`);
       s.skills = s.skills.filter((x) => x.slug !== r![1]);
       return done({ removed: r[1] });
     }
@@ -586,15 +594,27 @@ export async function previewApi(method: string, rawPath: string, body: unknown)
   }
 
   // profile + privacy
+  if (p === "/students/me/profile/edit-request") {
+    if (method === "POST") {
+      if (s.editAccess && s.editAccess.status !== "used") fail(409, "You already have a request open");
+      s.editAccess = { status: "pending", reason: String(b.reason), requested_at: now() };
+    }
+    return done(s.editAccess ?? { status: "none", reason: null, requested_at: null });
+  }
   if (method === "PUT" && p === "/students/me/profile") {
     const ACADEMIC = ["roll_no", "branch", "batch", "pct_10", "pct_12", "cgpa", "active_backlogs", "past_backlogs"] as const;
     const cur = s.student as unknown as Record<string, unknown>;
     const locked = ACADEMIC.filter((k) => cur[k] !== null && String(cur[k]) !== String(b[k]));
-    if (locked.length) fail(409, "Academic records are already on file; ask your T&P officer to correct them", { locked });
+    const useAccess = locked.length > 0 && s.editAccess?.status === "allowed";
+    if (locked.length && !useAccess) fail(409, "Academic records are already on file; ask your T&P officer to correct them", { locked });
+    if (useAccess) {
+      Object.assign(s.student, Object.fromEntries(ACADEMIC.map((k) => [k, b[k]])));
+      s.editAccess!.status = "used";
+    }
     const fair = b.fairness as { gender?: string | null; category?: string | null; fairness_consent: boolean } | undefined;
     Object.assign(s.student, { full_name: b.full_name, dob: b.dob, target_role: b.target_role },
       fair ? (fair.fairness_consent ? { gender: fair.gender ?? null, category: fair.category ?? null, fairness_consent: true } : { gender: null, category: null, fairness_consent: false }) : {});
-    return done({ student: s.student, parent_consent_required: false });
+    return done({ student: s.student, parent_consent_required: false, edit_access_used: useAccess });
   }
   if (method === "GET" && p === "/students/me/privacy") {
     return {

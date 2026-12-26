@@ -9,7 +9,7 @@ import { buildReport, codingMarks, drawAptitude, gradeAptitude, interviewMarks, 
 import { getQuestionSecrets, getQuestionsForStudent, type StudentQuestion } from "@/lib/engines/questions";
 import { runCode, type Language, type TestCase } from "@/lib/judge0";
 import { generateJSON } from "@/lib/llm";
-import { onEvidenceChanged } from "@/lib/skills";
+import { onEvidenceChanged, restoreSkills } from "@/lib/skills";
 import { getStaticData } from "@/lib/static-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -295,6 +295,7 @@ export async function submitQuiz(ctx: Ctx, id: string, answers: Record<string, n
     submitted_at: new Date().toISOString(), evidence_id: evidenceId }).eq("id", id).eq("status", "in_progress").select("id").maybeSingle();
   if (error) throw new AppError(500, "Could not save quiz", error.message);
   if (!upd) throw new AppError(409, "Quiz already submitted");
+  if (evidenceId) await restoreSkills(qa.student_id, [qa.skill_slug]);
   const skills = evidenceId ? await onEvidenceChanged(qa.student_id, `quiz passed (${qa.skill_slug} ${pct}%)`) : null;
   await auditUser(ctx, "quiz_submitted", "quiz_attempts", id, { skill: qa.skill_slug, pct, evidence_id: evidenceId });
   return { skill: qa.skill_slug, score, max: qa.question_ids.length, pct, passed: pct >= 70, evidenceId, skillsChanged: skills?.changed ?? 0,

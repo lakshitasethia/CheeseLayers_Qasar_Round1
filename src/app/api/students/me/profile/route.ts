@@ -2,6 +2,8 @@ import { z } from "zod";
 import { BRANCHES } from "@/types/roles";
 import { AppError, getCollegeContext, ok, parseBody, withHandler } from "@/lib/api";
 import { auditUser } from "@/lib/audit";
+import { consumeEditAccess } from "@/lib/edit-access";
+import { collegeOfficerIds, notify } from "@/lib/notify";
 import { getStaticData } from "@/lib/static-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -27,7 +29,8 @@ const Body = z.object({
 }).refine((b) => b.past_backlogs >= b.active_backlogs, { message: "past_backlogs counts active ones too", path: ["past_backlogs"] });
 
 // Eligibility runs on these. Once the college has them on record they are officer-corrected only,
-// otherwise a student could raise their own CGPA to pass a drive's rule.
+// otherwise a student could raise their own CGPA to pass a drive's rule. The exception: one save after an officer
+// allowed the student's edit request (src/lib/edit-access.ts); the academics then count as not checked again.
 const ACADEMIC = ["roll_no", "branch", "batch", "pct_10", "pct_12", "cgpa", "active_backlogs", "past_backlogs"] as const;
 
 /** Student onboarding form. Gender/category are stored only with fairness_consent = true. */
@@ -39,7 +42,8 @@ export const PUT = withHandler(async (req: Request) => {
   if (error) throw new Error(error.message);
   const same = (a: unknown, b: unknown) => (typeof b === "number" ? Number(a) === b : String(a) === String(b));
   const locked = current ? ACADEMIC.filter((k) => current[k] !== null && !same(current[k], body[k])) : [];
-  if (locked.length) {
+  const giveBack = locked.length ? await consumeEditAccess(ctx.userId) : null;
+  if (locked.length && !giveBack) {
     throw new AppError(409, "Academic records are already on file; ask your T&P officer to correct them", { locked });
   }
 
@@ -51,8 +55,12 @@ export const PUT = withHandler(async (req: Request) => {
   // RLS gives students no UPDATE on students (by design): write with the service role, scoped to self.
   const admin = createAdminClient();
   const { error: upErr } = await admin.from("students")
-    .upsert({ id: ctx.userId, college_id: ctx.collegeId, ...fields, ...fairnessFields }, { onConflict: "id", defaultToNull: false });
-  if (upErr) throw new AppError(400, "Could not save profile", upErr.message);
+    .upsert({ id: ctx.userId, college_id: ctx.collegeId, ...fields, ...fairnessFields,
+      ...(giveBack ? { academics_verified: false } : {}) }, { onConflict: "id", defaultToNull: false });
+  if (upErr) {
+    await giveBack?.();
+    throw new AppError(400, "Could not save profile", upErr.message);
+  }
   const { error: profErr } = await admin.from("profiles").update({ full_name: fields.full_name, dept: fields.branch }).eq("id", ctx.userId);
   if (profErr) throw new Error(profErr.message);
 
@@ -63,6 +71,12 @@ export const PUT = withHandler(async (req: Request) => {
   await auditUser(ctx, current ? "profile_updated" : "profile_created", "students", ctx.userId, {
     changed, // values omitted; gender/category never written to the audit log
     fairness_consent: fairness === undefined ? "unchanged" : fairness.fairness_consent,
+    ...(giveBack ? { edit_access_used: true } : {}),
   });
-  return ok({ student, parent_consent_required: student.is_minor === true });
+  if (giveBack) {
+    await notify(await collegeOfficerIds(ctx.collegeId), { title: "On-file details edited: please check them again",
+      body: `${fields.full_name} (${fields.roll_no}) changed ${locked.map((k) => `${k.replace(/_/g, " ")} ${current![k]} → ${body[k]}`).join(", ")}.`,
+      link: "/officer/students" });
+  }
+  return ok({ student, parent_consent_required: student.is_minor === true, edit_access_used: !!giveBack });
 });

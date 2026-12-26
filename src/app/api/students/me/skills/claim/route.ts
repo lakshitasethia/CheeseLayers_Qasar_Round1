@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AppError, getCollegeContext, ok, parseBody, withHandler } from "@/lib/api";
 import { auditUser } from "@/lib/audit";
 import { addClaimedSkills } from "@/lib/connectors/sync";
-import { recomputeStudentSkills } from "@/lib/skills";
+import { recomputeStudentSkills, restoreSkills } from "@/lib/skills";
 import { getStaticData } from "@/lib/static-data";
 
 const Body = z.object({ slugs: z.array(z.string()).min(1).max(30) });
@@ -14,6 +14,7 @@ export const POST = withHandler(async (req: Request) => {
   const known = new Set(getStaticData().skills.map((s) => s.slug));
   const bad = slugs.filter((s) => !known.has(s));
   if (bad.length) throw new AppError(400, `Unknown skill slugs: ${bad.join(", ")}`);
+  await restoreSkills(ctx.userId, slugs); // adding a skill by hand undoes an earlier removal
   const added = await addClaimedSkills(ctx.userId, ctx.collegeId, [...new Set(slugs)], "self");
   await auditUser(ctx, "skills_claimed", "students", ctx.userId, { added });
   // Fills in explanations (and verifies at once if evidence already proves a newly claimed skill).

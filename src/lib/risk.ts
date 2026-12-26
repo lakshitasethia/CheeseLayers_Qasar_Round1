@@ -64,7 +64,7 @@ export async function featuresFor(students: StudentRow[]): Promise<Map<string, {
 /** Score every not-yet-placed student of the batch, replace un-notified scores, propose ONE risk_flag approval. */
 export async function runRisk(ctx: AuthContext & { collegeId: string }, batch: number) {
   const { data: students, error } = await ctx.db.from("students").select("id, full_name, cgpa, active_backlogs, target_role, branch, batch")
-    .eq("batch", batch).is("outcome", null).returns<StudentRow[]>(); // RLS: own college (dept_coord: own dept)
+    .eq("college_id", ctx.collegeId).eq("batch", batch).is("outcome", null).returns<StudentRow[]>(); // RLS: own college (dept_coord: own dept)
   if (error) throw new AppError(500, "Could not load students", error.message);
   if (!students.length) throw new AppError(404, `No unplaced students in batch ${batch}`);
   const feats = await featuresFor(students);

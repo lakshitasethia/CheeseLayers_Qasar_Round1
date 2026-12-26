@@ -26,6 +26,8 @@ export default function SkillsView() {
   const [open, setOpen] = useState<SkillView | null>(null);
   const [detail, setDetail] = useState<SkillDetail | null>(null);
   const [drawerMsg, setDrawerMsg] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const drawer = useDialog();
   const addDialog = useDialog();
 
@@ -35,6 +37,7 @@ export default function SkillsView() {
     setOpen(skill);
     setDetail(null);
     setDrawerMsg(null);
+    setConfirming(false);
     drawer.current?.showModal();
     try {
       setDetail(await api<SkillDetail>(`/api/students/me/skills/${skill.slug}`));
@@ -44,6 +47,8 @@ export default function SkillsView() {
   }
 
   async function remove(skill: SkillView) {
+    setRemoving(true);
+    setDrawerMsg(null);
     try {
       await api(`/api/students/me/skills/${skill.slug}`, { method: "DELETE" });
       drawer.current?.close();
@@ -51,6 +56,8 @@ export default function SkillsView() {
       reloadMe();
     } catch (e) {
       setDrawerMsg(errorText(e));
+    } finally {
+      setRemoving(false);
     }
   }
 
@@ -159,7 +166,6 @@ export default function SkillsView() {
               <Confidence value={open.confidence} state={open.state} />
             </div>
             {open.explanation?.summary && <p className={s.drawerSummary}>{open.explanation.summary}</p>}
-            {drawerMsg && <Notice kind="alert">{drawerMsg}</Notice>}
 
             {open.explanation && open.explanation.integrityNotes.length > 0 && (
               <div className={s.integrity}>
@@ -223,12 +229,29 @@ export default function SkillsView() {
               <Link href={`/student/quiz/${open.slug}`} className={`${ui.btn} ${ui.primary}`}>
                 Take the {open.name} quiz
               </Link>
-              {open.state === "claimed" && open.origin === "self" && (
-                <button type="button" className={`${ui.btn} ${ui.ghost}`} onClick={() => remove(open)}>
-                  Remove from profile
+              {!confirming && (
+                <button type="button" className={`${ui.btn} ${ui.ghost}`} onClick={() => setConfirming(true)}>
+                  Remove skill
                 </button>
               )}
             </div>
+            {confirming && (
+              <div className={s.confirm} role="group" aria-label={`Remove ${open.name}`}>
+                <p>
+                  Remove {open.name} from your profile? Officers and recruiters won&apos;t see it there, and drives that ask for it may no longer
+                  accept you. Your evidence stays, and you can add the skill back at any time.
+                </p>
+                <div className={s.confirmActions}>
+                  <button type="button" className={`${ui.btn} ${ui.primary}`} disabled={removing} onClick={() => remove(open)}>
+                    {removing ? "Removing…" : `Remove ${open.name}`}
+                  </button>
+                  <button type="button" className={`${ui.btn} ${ui.ghost}`} disabled={removing} autoFocus onClick={() => setConfirming(false)}>
+                    Keep it
+                  </button>
+                </div>
+              </div>
+            )}
+            {drawerMsg && <Notice kind="alert">{drawerMsg}</Notice>}
             <p className={s.drawerHint}>A quiz score of 70% or more counts as evidence. So do repositories you own and mentor sign-offs.</p>
 
             {detail && detail.history.length > 0 && (

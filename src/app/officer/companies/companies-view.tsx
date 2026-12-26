@@ -137,7 +137,7 @@ function About({ c, drives }: { c: CompanyRow; drives: DriveRow[] }) {
       </dl>
       <h3 className={kit.panelSub}>Drives</h3>
       {drives.length === 0 ? (
-        <p className={kit.muted}>No drives yet. Add their job description to start one.</p>
+        <p className={kit.muted}>No drives on Placify yet. Add a job description to start one.</p>
       ) : (
         <ul className={kit.reasons}>
           {drives.map((d) => (
@@ -148,6 +148,27 @@ function About({ c, drives }: { c: CompanyRow; drives: DriveRow[] }) {
               <span className={kit.sub}>
                 {fmtDate(d.drive_date)}, {DRIVE_STATUS[d.status ?? ""] ?? d.status}, {d.counts.applied} applied, {d.counts.offers} offers
               </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <h3 className={kit.panelSub}>Job descriptions</h3>
+      {c.jds.length === 0 ? (
+        <p className={kit.muted}>None on file.</p>
+      ) : (
+        <ul className={kit.reasons}>
+          {c.jds.map((j) => (
+            <li key={j.id}>
+              <details>
+                <summary style={{ cursor: "pointer" }}>
+                  {j.role}
+                  <span className={kit.sub}>
+                    {fmtDate(j.created_at)}
+                    {j.ctc_lpa ? `, ₹${j.ctc_lpa} LPA` : ""}
+                  </span>
+                </summary>
+                <p style={{ marginTop: 10, whiteSpace: "pre-line" }}>{j.text ?? "No text saved."}</p>
+              </details>
             </li>
           ))}
         </ul>

@@ -3,7 +3,7 @@
 import { AppError } from "@/lib/api";
 import { audit } from "@/lib/audit";
 import { nameMatch, normalizeSkills } from "@/lib/engines/taxonomy";
-import { onEvidenceChanged } from "@/lib/skills";
+import { onEvidenceChanged, removedSkillIds } from "@/lib/skills";
 import type { Source, SourceType } from "@/lib/sources";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchCodeforces } from "./codeforces";
@@ -195,13 +195,13 @@ export async function importDocument(studentId: string, collegeId: string, type:
     .then((sum) => ({ ...sum, evidenceId: ev.id as string, claimedSkillsAdded: added, skills: slugs, unmappedSkills: unknown }));
 }
 
-/** Insert 'claimed' rows (confidence 0.2) for slugs the student has no row for yet. Returns the slugs added. */
+/** Insert 'claimed' rows (confidence 0.2) for slugs the student has no row for yet and hasn't removed. Returns the slugs added. */
 export async function addClaimedSkills(studentId: string, collegeId: string, slugs: string[], origin: string): Promise<string[]> {
   if (!slugs.length) return [];
   const { data: skills, error } = await db().from("skills").select("id, slug").in("slug", slugs);
   if (error) throw new Error(`skills: ${error.message}`);
   const { data: have } = await db().from("student_skills").select("skill_id").eq("student_id", studentId);
-  const owned = new Set((have ?? []).map((h) => h.skill_id as string));
+  const owned = new Set([...(have ?? []).map((h) => h.skill_id as string), ...await removedSkillIds(studentId)]);
   const fresh = (skills ?? []).filter((k) => !owned.has(k.id as string));
   if (!fresh.length) return [];
   const { error: insErr } = await db().from("student_skills").insert(fresh.map((k) => ({ college_id: collegeId, student_id: studentId, skill_id: k.id,

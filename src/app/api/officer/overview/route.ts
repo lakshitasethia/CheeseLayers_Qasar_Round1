@@ -13,7 +13,7 @@ export const GET = withHandler(async () => {
     db.from("students").select("id", head),
     db.from("students").select("id", head).gte("batch", finalBatch),
     db.from("student_skills").select("id", head).eq("state", "verified"),
-    db.from("approvals").select("id", head).eq("status", "pending"),
+    db.from("approvals").select("id", head).eq("status", "pending").neq("type", "profile_edit"),
     db.from("appeals").select("id", head).eq("status", "pending"),
     db.from("drives").select("id", head).gte("drive_date", now.toISOString()).in("status", ["published", "open", "scheduled"]),
     db.from("colleges").select("name, code").eq("id", ctx.collegeId).single(),

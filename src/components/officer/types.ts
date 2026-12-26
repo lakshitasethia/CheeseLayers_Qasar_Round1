@@ -116,8 +116,9 @@ export type StudentRow = {
   target_role: string | null;
   academics_verified: boolean | null;
   mentor_id: string | null;
+  edit_request: { reason: string; requested_at: string } | null;
 };
-export type StudentPage = { items: StudentRow[]; page: number; page_size: number; total: number; pages: number };
+export type StudentPage = { items: StudentRow[]; edit_requests: number; page: number; page_size: number; total: number; pages: number };
 
 // GET /api/officer/attestations
 export type Attestation = {
@@ -249,6 +250,7 @@ export type FairnessSummary = {
 export type CompanyRow = Company & {
   contact_name: string | null;
   contact_email: string | null;
+  jds: { id: string; role: string; text: string | null; ctc_lpa: number | null; created_at: string }[];
   summary: {
     drives: number;
     completed: number;

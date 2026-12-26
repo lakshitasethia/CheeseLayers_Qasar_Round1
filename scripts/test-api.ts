@@ -160,6 +160,30 @@ async function main() {
     check("profile: unknown branch → 400", (await api(TESTER, "PUT", "/api/students/me/profile", { ...form, branch: "XYZ" })).status === 400);
     const locked = await api(TESTER, "PUT", "/api/students/me/profile", { ...form, cgpa: 9.9 });
     check("profile: raising CGPA on file → 409 locked", locked.status === 409, locked.body);
+    // One-time edit access: ask → officer allows → exactly one save → locked again.
+    cleanup.push(() => admin.from("approvals").delete().eq("type", "profile_edit").eq("payload->>student_id", s.id));
+    const ASK = "/api/students/me/profile/edit-request";
+    const DECIDE = `/api/officer/students/${s.id}/edit-access`;
+    check("edit access: officer can't allow without a request → 409", (await api("officer@sie.demo", "POST", DECIDE, { allow: true })).status === 409);
+    const ask = await api(TESTER, "POST", ASK, { reason: "CGPA changed after semester 6" });
+    check("edit access: request → pending, a second one → 409", ask.status === 201 && ask.body.data.status === "pending"
+      && (await api(TESTER, "POST", ASK, { reason: "CGPA changed after semester 6" })).status === 409, ask.body);
+    const asking = await api("officer@sie.demo", "GET", "/api/officer/students?requests=1");
+    check("edit access: officer sees the request on that student, not in the AI approvals", asking.body.data?.items.some((x: { id: string; edit_request: unknown }) => x.id === s.id && x.edit_request)
+      && !(await api("officer@sie.demo", "GET", "/api/approvals?status=pending")).body.data.some((a: { type: string }) => a.type === "profile_edit"), asking.body);
+    check("edit access: other college → 404, coordinator and student → 403, still locked while pending",
+      (await api("officer@wit.demo", "POST", DECIDE, { allow: true })).status === 404 && (await api(COORD, "POST", DECIDE, { allow: true })).status === 403
+      && (await api(TESTER, "POST", DECIDE, { allow: true })).status === 403 && (await api(TESTER, "PUT", "/api/students/me/profile", { ...form, cgpa: 9.9 })).status === 409);
+    check("edit access: officer allows", (await api("officer@sie.demo", "POST", DECIDE, { allow: true })).status === 200);
+    check("edit access: a save that changes nothing on file keeps it", (await api(TESTER, "PUT", "/api/students/me/profile", form)).status === 200
+      && (await api(TESTER, "GET", ASK)).body.data.status === "allowed");
+    cleanup.push(() => admin.from("students").update({ cgpa: s.cgpa, academics_verified: s.academics_verified }).eq("id", s.id));
+    const twice = await Promise.all([9.8, 9.9].map((cgpa) => api(TESTER, "PUT", "/api/students/me/profile", { ...form, cgpa })));
+    check("edit access: two saves at once → only one gets through", twice.map((r) => r.status).sort().join() === "200,409", twice.map((r) => r.body));
+    const saved = twice.find((r) => r.status === 200)?.body.data?.student;
+    check("edit access: used up, academics unchecked, locked again", saved?.academics_verified === false && (await api(TESTER, "GET", ASK)).body.data.status === "used"
+      && (await api(TESTER, "PUT", "/api/students/me/profile", { ...form, cgpa: 9.5 })).status === 409, saved);
+    await admin.from("students").update({ cgpa: s.cgpa, academics_verified: s.academics_verified }).eq("id", s.id);
     const noConsent = await api(TESTER, "PUT", "/api/students/me/profile",
       { ...form, fairness: { gender: "M", category: "GEN", fairness_consent: false } });
     check("profile: fairness without consent stores no gender/category", noConsent.status === 200
@@ -269,6 +293,7 @@ async function main() {
     const p5SkillSnap = (await admin.from("student_skills").select("*").eq("student_id", testerId)).data ?? [];
     const p5HistBefore = new Set(((await admin.from("skill_state_history").select("id").eq("student_id", testerId)).data ?? []).map((h) => h.id));
     cleanup.push(async () => {
+      await admin.from("removed_skills").delete().eq("student_id", testerId);
       await admin.from("student_skills").delete().eq("student_id", testerId);
       if (p5SkillSnap.length) await admin.from("student_skills").insert(p5SkillSnap, { defaultToNull: false });
       const h = ((await admin.from("skill_state_history").select("id").eq("student_id", testerId)).data ?? []).filter((x) => !p5HistBefore.has(x.id));
@@ -362,7 +387,13 @@ async function main() {
     check("self-claim a skill", claimSk.status === 200 && claimSk.body.data.added.includes("figma"), claimSk.body);
     check("claim unknown slug → 400", (await api(TESTER, "POST", "/api/students/me/skills/claim", { slugs: ["basket-weaving"] })).status === 400);
     check("delete self-claimed skill", (await api(TESTER, "DELETE", "/api/students/me/skills/figma")).status === 200);
-    check("delete a resume-claimed / verified skill → 409", (await api(TESTER, "DELETE", "/api/students/me/skills/python")).status === 409);
+    check("remove an evidence-backed skill", (await api(TESTER, "DELETE", "/api/students/me/skills/python")).status === 200);
+    check("remove it twice → 404", (await api(TESTER, "DELETE", "/api/students/me/skills/python")).status === 404);
+    await api(TESTER, "POST", "/api/students/me/skills/claim", { slugs: ["figma"] }); // recomputes every skill
+    check("a removed skill stays off after a recompute", (await api(TESTER, "GET", "/api/students/me/skills/python")).status === 404);
+    await api(TESTER, "DELETE", "/api/students/me/skills/figma");
+    await api(TESTER, "POST", "/api/students/me/skills/claim", { slugs: ["python"] });
+    check("adding it again brings it back", (await api(TESTER, "GET", "/api/students/me/skills/python")).status === 200);
     const offSkills = await api("officer@sie.demo", "GET", `/api/officer/students/${testerId}/skills`);
     check("officer sees Rahul's skills with explanations", offSkills.status === 200 && offSkills.body.data.student.id === testerId
       && offSkills.body.data.groups.length > 0, offSkills.body);
@@ -863,6 +894,12 @@ async function main() {
     const nim = cos.body.data?.find((c: { id: string }) => c.id === nimbusRow.company_id);
     check("GET /api/officer/companies: history summary per company", cos.status === 200 && cos.body.data.length >= 10 && nim?.summary.drives >= 1
       && cos.body.data.some((c: { summary: { hires: number; avg_ctc_lpa: number | null } }) => c.summary.hires > 0 && c.summary.avg_ctc_lpa! > 0), nim);
+    const coName = `[TEST] Custom Co ${Date.now()}`;
+    cleanup.push(() => admin.from("companies").delete().eq("name", coName));
+    const co1 = await api("officer@sie.demo", "POST", "/api/officer/companies", { name: ` ${coName} ` });
+    const co2 = await api("officer@sie.demo", "POST", "/api/officer/companies", { name: coName.toUpperCase() });
+    check("POST /api/officer/companies: adds a typed name; same name in other case → same company; coordinator → 403", co1.status === 201 && co1.body.data.name === coName
+      && co2.status === 200 && co2.body.data.id === co1.body.data.id && (await api("coord.cse@sie.demo", "POST", "/api/officer/companies", { name: coName })).status === 403, co1.body);
     const st = await api("officer@sie.demo", "GET", "/api/officer/students?batch=2027&branch=cse&page=2&page_size=10");
     check("GET /api/officer/students: filters + pagination", st.status === 200 && st.body.data.page === 2 && st.body.data.items.length === 10 && st.body.data.total > 20
       && st.body.data.items.every((x: { batch: number; branch: string }) => x.batch === 2027 && x.branch === "CSE"), st.body.data?.total);

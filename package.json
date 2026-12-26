@@ -16,6 +16,7 @@
     "check:links": "tsx scripts/check-links.ts",
     "load:static": "tsx scripts/load-static.ts",
     "seed": "tsx scripts/seed.ts",
+    "demo:extras": "tsx scripts/demo-extras.ts",
     "reset:demo": "tsx scripts/reset-demo.ts && tsx scripts/demo-check.ts",
     "test:api": "tsx scripts/test-api.ts",
     "typecheck": "next typegen && tsc --noEmit",

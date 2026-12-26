@@ -85,12 +85,14 @@ export async function driveDetail(ctx: AuthContext, id: string) {
 }
 
 export async function listCompanies(ctx: AuthContext) {
-  const [companies, drives, offers] = await Promise.all([
+  const [companies, drives, offers, jds] = await Promise.all([
     ctx.db.from("companies").select("id, name, sector, contact_name, contact_email, history, created_at").order("name"),
     fetchAll<{ id: string; company_id: string; status: string | null; drive_date: string | null }>((a, b) =>
       ctx.db.from("drives").select("id, company_id, status, drive_date").order("id").range(a, b)),
     fetchAll<{ ctc_lpa: number | null; applications: { drive_id: string } }>((a, b) =>
       ctx.db.from("offers").select("ctc_lpa, applications!inner(drive_id)").order("id").range(a, b).returns<{ ctc_lpa: number | null; applications: { drive_id: string } }[]>()),
+    fetchAll<{ id: string; company_id: string; role: string; text: string | null; ctc_lpa: number | null; created_at: string }>((a, b) =>
+      ctx.db.from("jds").select("id, company_id, role, text, ctc_lpa, created_at").order("created_at", { ascending: false }).order("id").range(a, b)),
   ]);
   if (companies.error) throw new AppError(500, "Could not load companies", companies.error.message);
   const companyOf = new Map(drives.map((d) => [d.id, d.company_id]));
@@ -99,7 +101,7 @@ export async function listCompanies(ctx: AuthContext) {
     const ds = drives.filter((d) => d.company_id === co.id);
     const mine = offers.filter((o) => companyOf.get(o.applications.drive_id) === co.id);
     const ctc = mine.map((o) => Number(o.ctc_lpa)).filter((x) => x > 0);
-    return { ...co, summary: {
+    return { ...co, jds: jds.filter((j) => j.company_id === co.id), summary: {
       drives: ds.length, completed: ds.filter((d) => d.status === "completed").length,
       upcoming: ds.filter((d) => d.status !== "completed" && (d.drive_date ?? "") >= now).length,
       last_drive_date: ds.map((d) => d.drive_date).filter(Boolean).sort().at(-1) ?? null,

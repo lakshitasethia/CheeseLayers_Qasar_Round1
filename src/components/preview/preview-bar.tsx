@@ -8,7 +8,7 @@ export default function PreviewBar({ onChange }: { onChange: () => void }) {
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  async function act(kind: "approve-appeal" | "reject-appeal" | "advance" | "reset") {
+  async function act(kind: "approve-appeal" | "reject-appeal" | "allow-edit" | "advance" | "reset") {
     const { officerAction } = await import("./handlers");
     const r = officerAction(kind);
     setMsg(kind === "reset" ? "Preview data reset to the starting state." : (r ?? null));
@@ -35,6 +35,9 @@ export default function PreviewBar({ onChange }: { onChange: () => void }) {
             </button>
             <button type="button" className={`${ui.btn} ${ui.ghost} ${ui.small}`} onClick={() => act("reject-appeal")}>
               Turn down the appeal
+            </button>
+            <button type="button" className={`${ui.btn} ${ui.ghost} ${ui.small}`} onClick={() => act("allow-edit")}>
+              Allow the edit request
             </button>
             <button type="button" className={`${ui.btn} ${ui.primary} ${ui.small}`} onClick={() => act("advance")}>
               Move an application to the next stage

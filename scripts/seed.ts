@@ -323,12 +323,12 @@ function stageHistory(stage: string, created: string, updated: string) {
   return path.map((st, i) => ({ stage: st, at: new Date(path.length === 1 ? t0 : t0 + ((t1 - t0) * i) / (path.length - 1)).toISOString(), by: null }));
 }
 
-function jdText(company: string, role: string, slug: string, ctc: number, city: string) {
+export function jdText(company: string, role: string, slug: string, ctc: number, city: string, batch = 2027) {
   const r = roleBySlug.get(slug)!;
   const req = r.skills.filter((x) => x.required).map((x) => skillName.get(x.slug));
   const nice = r.skills.filter((x) => !x.required).slice(0, 4).map((x) => skillName.get(x.slug));
   return [
-    `${company} is hiring a ${role} (${r.name} track) for its ${city} office. Fresh graduates of the 2027 batch are welcome to apply.`,
+    `${company} is hiring ${/^[aeiou]/i.test(role) ? "an" : "a"} ${role} (${r.name} track) for its ${city} office. Fresh graduates of the ${batch} batch are welcome to apply.`,
     "", "Responsibilities:",
     `- ${r.description}`, "- Write clean, tested code and take part in code reviews.", "- Collaborate with product, design and QA to ship features end to end.",
     "", `Required skills: ${req.join(", ")}.`, `Good to have: ${nice.join(", ")}.`,
@@ -994,6 +994,10 @@ export async function runSeed() {
   const { generatePath } = await import("@/lib/learning-path");
   await generatePath(g.hero.id, "backend", { id: null, type: "system" });
   log("hero learning path regenerated (backend)");
+
+  // Uploads to check, old JDs, at-risk scores.
+  const { addDemoExtras } = await import("./demo-extras");
+  await addDemoExtras(log);
 
   // Summary: counts per table per college, read back from the DB (one SQL query on the fast path).
   const summary: Record<string, { [k: string]: number }> = {};

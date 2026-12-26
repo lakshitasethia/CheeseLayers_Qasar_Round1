@@ -275,6 +275,18 @@
   gap: 10px;
   margin-top: 26px;
 }
+.confirm {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  font-size: 14.5px;
+}
+.confirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
 .drawerHint {
   margin-top: 10px;
   font-size: 13.5px;

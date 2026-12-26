@@ -5,7 +5,7 @@ import { collegeOfficerIds, notify } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Known approval types. Later phases register an executor per type in `approvalExecutors`. */
-export type ApprovalType = "shortlist" | "risk_flag" | "slot_allocation" | "eligibility_override" | "fairness_review";
+export type ApprovalType = "shortlist" | "risk_flag" | "slot_allocation" | "eligibility_override" | "fairness_review" | "profile_edit";
 export type Decision = "approved" | "rejected" | "overridden";
 export type Approval = {
   id: string;

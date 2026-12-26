@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { api, ApiError, errorText } from "@/components/api-client";
+import { api, ApiError, errorText, useApi } from "@/components/api-client";
 import { ROLES } from "@/components/student/labels";
 import { useMe } from "@/components/student/shell";
 import type { Student } from "@/components/student/types";
@@ -8,8 +8,9 @@ import { Notice, PageHeader, ui } from "@/components/student/ui";
 import { BRANCHES } from "@/types/roles";
 import s from "./profile.module.css";
 
-// Same rule as PUT /api/students/me/profile: once on file, these are corrected by the T&P officer only.
+// Same rule as PUT /api/students/me/profile: once on file, these are locked, except for one save after the T&P officer allows it.
 const ACADEMIC = ["roll_no", "branch", "batch", "pct_10", "pct_12", "cgpa", "active_backlogs", "past_backlogs"] as const;
+type EditAccess = { status: "none" | "pending" | "allowed" | "used" | "rejected"; reason: string | null };
 type Form = {
   full_name: string; dob: string; roll_no: string; branch: string; batch: string; pct_10: string; pct_12: string; cgpa: string;
   active_backlogs: string; past_backlogs: string; target_role: string; gender: string; category: string; fairness_consent: boolean;
@@ -30,7 +31,9 @@ export default function ProfileView() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "alert" | "success" | "info"; text: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<string[]>([]);
-  const locked = new Set<string>(st ? ACADEMIC.filter((k) => st[k] !== null && st[k] !== undefined) : []);
+  const access = useApi<EditAccess>(st ? "/api/students/me/profile/edit-request" : null);
+  const unlocked = access.data?.status === "allowed";
+  const locked = new Set<string>(st && !unlocked ? ACADEMIC.filter((k) => st[k] !== null && st[k] !== undefined) : []);
 
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF((x) => ({ ...x, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value }));
@@ -49,12 +52,15 @@ export default function ProfileView() {
           ? { gender: f.gender || null, category: f.category || null, fairness_consent: true }
           : { fairness_consent: false },
       };
-      const r = await api<{ parent_consent_required: boolean }>("/api/students/me/profile", { method: "PUT", body });
+      const r = await api<{ parent_consent_required: boolean; edit_access_used?: boolean }>("/api/students/me/profile", { method: "PUT", body });
       setMsg({
         kind: "success",
-        text: r.parent_consent_required ? "Saved. You're under 18, so a parent or guardian also needs to consent." : "Profile saved.",
+        text: r.parent_consent_required ? "Saved. You're under 18, so a parent or guardian also needs to consent." : r.edit_access_used
+            ? "Saved. Your one-time access is used up and your on-file details are locked again. Your T&P officer will check the changes."
+            : "Profile saved.",
       });
       reloadMe();
+      access.reload();
     } catch (err) {
       setMsg({ kind: "alert", text: errorText(err) });
       // 409 names the academic fields already on file (zod issues are already in the message).
@@ -71,7 +77,7 @@ export default function ProfileView() {
         {label}
       </label>
       {input}
-      {locked.has(k) ? <p className={ui.hint}>On file. Ask your T&amp;P officer to correct it.</p> : hint && <p className={ui.hint}>{hint}</p>}
+      {locked.has(k) ? <p className={ui.hint}>On file. To change it, request access below.</p> : hint && <p className={ui.hint}>{hint}</p>}
     </div>
   );
   const text = (k: keyof Form, type = "text", extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
@@ -82,7 +88,7 @@ export default function ProfileView() {
     <>
       <PageHeader
         title="Profile"
-        lede="Drives check your eligibility against these details. Your college confirms your academic record, so once it's on file only the T&P officer can change it."
+        lede="Drives check your eligibility against these details. Your college confirms your academic record, so once it's on file you need your T&P officer's permission to change it."
       />
       <form className={s.form} onSubmit={submit}>
         {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
@@ -138,6 +144,8 @@ export default function ProfileView() {
             {field("active_backlogs", "Active backlogs", text("active_backlogs", "number", { min: 0, step: 1 }))}
             {field("past_backlogs", "Total backlogs (including cleared)", text("past_backlogs", "number", { min: 0, step: 1 }))}
           </div>
+          {access.data && <EditRequest key={access.data.status} access={access.data} onSent={access.reload} />}
+          {access.error && <Notice kind="alert">{access.error.message}</Notice>}
         </fieldset>
 
         <fieldset className={ui.panel}>
@@ -184,5 +192,79 @@ export default function ProfileView() {
         </div>
       </form>
     </>
+  );
+}
+
+/** Ask the T&P officer to unlock the on-file details. Access is good for one save, and the student is told so at every step. */
+function EditRequest({ access, onSent }: { access: EditAccess; onSent: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function send() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/api/students/me/profile/edit-request", { method: "POST", body: { reason: reason.trim() } });
+      onSent();
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+    }
+  }
+
+  if (access.status === "allowed")
+    return (
+      <div className={s.request}>
+        <Notice kind="info">
+          <strong>You can edit these details one time only.</strong> Check everything before you save: once you save a change here, they lock again.
+        </Notice>
+      </div>
+    );
+  if (access.status === "pending")
+    return (
+      <div className={s.request}>
+        <Notice kind="info">Your request is with your T&amp;P officer. If they allow it, you can edit these details one time only.</Notice>
+      </div>
+    );
+  return (
+    <div className={s.request}>
+      {access.status === "rejected" && <Notice kind="alert">Your last request was declined. Talk to your T&amp;P officer, or send a new one.</Notice>}
+      {access.status === "used" && <p className={ui.hint}>You have used your one-time access. To change something else, send a new request.</p>}
+      {open ? (
+        <>
+          <label className={ui.label} htmlFor="edit-reason">
+            What is wrong, and what should it be?
+          </label>
+          <textarea
+            id="edit-reason"
+            className={ui.input}
+            rows={3}
+            maxLength={500}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="e.g. My CGPA should be 8.1 after the semester 6 results"
+          />
+          <p className={ui.hint}>If your officer allows it, you get one-time access: you can save changes once, then these details lock again.</p>
+          {error && <Notice kind="alert">{error}</Notice>}
+          <div className={ui.row}>
+            <button type="button" className={`${ui.btn} ${ui.primary} ${ui.small}`} onClick={send} disabled={busy || reason.trim().length < 5}>
+              {busy ? "Sending…" : "Send request"}
+            </button>
+            <button type="button" className={`${ui.btn} ${ui.ghost} ${ui.small}`} onClick={() => setOpen(false)}>
+              Cancel
+            </button>
+          </div>
+        </>
+      ) : (
+        <div>
+          <button type="button" className={`${ui.btn} ${ui.ghost} ${ui.small}`} onClick={() => setOpen(true)}>
+            Request to edit on-file details
+          </button>
+          <p className={ui.hint}>Your T&amp;P officer has to allow it, and it works one time only.</p>
+        </div>
+      )}
+    </div>
   );
 }

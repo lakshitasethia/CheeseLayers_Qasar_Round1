@@ -1,8 +1,7 @@
 import { AppError, getCollegeContext, ok, withHandler } from "@/lib/api";
 import { auditUser } from "@/lib/audit";
 import { loadSkills } from "@/lib/skill-views";
-import { skillIdMap } from "@/lib/skills";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { removeSkill, skillIdMap } from "@/lib/skills";
 
 /** One skill with its explanation and state history. */
 export const GET = withHandler(async (_req: Request, { params }: RouteContext<"/api/students/me/skills/[slug]">) => {
@@ -17,16 +16,13 @@ export const GET = withHandler(async (_req: Request, { params }: RouteContext<"/
   return ok({ ...skill, history });
 });
 
-/** Remove a skill I claimed myself (only while it is still 'claimed'). */
+/** Take a skill off my profile, whatever its state. It stays off through syncs until I add it again or prove it with a quiz or project. */
 export const DELETE = withHandler(async (_req: Request, { params }: RouteContext<"/api/students/me/skills/[slug]">) => {
   const { slug } = await params;
   const ctx = await getCollegeContext("student");
   const skillId = (await skillIdMap()).get(slug);
   if (!skillId) throw new AppError(404, `Unknown skill ${slug}`);
-  const { data, error } = await createAdminClient().from("student_skills").delete()
-    .eq("student_id", ctx.userId).eq("skill_id", skillId).eq("state", "claimed").eq("origin", "self").select("id");
-  if (error) throw new Error(error.message);
-  if (!data.length) throw new AppError(409, "Only skills you claimed yourself and that are still unverified can be removed");
-  await auditUser(ctx, "skill_unclaimed", "student_skills", data[0].id, { slug });
+  if (!(await removeSkill(ctx.userId, ctx.collegeId, skillId))) throw new AppError(404, `No ${slug} skill on your profile`);
+  await auditUser(ctx, "skill_removed", "students", ctx.userId, { slug });
   return ok({ removed: slug });
 });

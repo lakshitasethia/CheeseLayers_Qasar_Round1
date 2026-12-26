@@ -101,10 +101,13 @@ export default function DrivesView() {
   );
 }
 
+const OTHER = "other";
+
 function NewDrive({ onCancel }: { onCancel: () => void }) {
   const router = useRouter();
   const companies = useApi<Company[]>("/api/officer/companies");
   const [company, setCompany] = useState("");
+  const [newCompany, setNewCompany] = useState(""); // used when company === OTHER
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
   const [rounds, setRounds] = useState<Set<string>>(new Set(["aptitude", "interview", "hr"]));
@@ -116,10 +119,12 @@ function NewDrive({ onCancel }: { onCancel: () => void }) {
     setBusy(true);
     setError(null);
     try {
+      // A name the college already has comes back as that company, so a retry never makes a duplicate.
+      const companyId = company === OTHER ? (await api<Company>("/api/officer/companies", { method: "POST", body: { name: newCompany } })).id : company;
       const d = await api<{ id: string }>("/api/officer/drives", {
         method: "POST",
         body: {
-          company_id: company,
+          company_id: companyId,
           title: title.trim(),
           drive_date: new Date(date).toISOString(),
           rounds: ROUND_TYPES.filter((r) => rounds.has(r.type)).map((r) => ({ name: r.name, type: r.type })),
@@ -159,8 +164,27 @@ function NewDrive({ onCancel }: { onCancel: () => void }) {
               {c.name}
             </option>
           ))}
+          <option value={OTHER}>Other (type a new company)</option>
         </select>
       </div>
+      {company === OTHER && (
+        <div className={ui.field}>
+          <label className={ui.label} htmlFor="nd-new-company">
+            New company&apos;s name
+          </label>
+          <input
+            id="nd-new-company"
+            className={ui.input}
+            value={newCompany}
+            onChange={(e) => setNewCompany(e.target.value)}
+            onBlur={() => newCompany.trim() && !title && setTitle(`${newCompany.trim()} – `)}
+            required
+            minLength={2}
+            maxLength={120}
+          />
+          <p className={ui.hint}>It&apos;s added to your Companies list too.</p>
+        </div>
+      )}
       <div className={ui.field}>
         <label className={ui.label} htmlFor="nd-title">
           Title

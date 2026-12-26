@@ -1,13 +1,15 @@
 "use client";
 // Every student of the college (a coordinator sees their department), filtered and paged on the server.
 // A row opens the student: academics (with a "checked against college records" switch) and verified skills.
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, errorText, useApi } from "@/components/api-client";
 import StudentInsight from "@/components/officer/student-insight";
 import { kit, SidePanel } from "@/components/officer/kit";
+import { useStaff } from "@/components/officer/shell";
 import type { StudentPage, StudentRow } from "@/components/officer/types";
 import { roleName } from "@/components/student/labels";
-import { Loader, Notice, PageHeader, StatePill, ui } from "@/components/student/ui";
+import { Loader, Notice, PageHeader, fmtDate, StatePill, ui } from "@/components/student/ui";
 
 const BRANCHES = ["CSE", "IT", "DS", "EXTC", "MECH"];
 const OUTCOME: Record<string, string> = {
@@ -23,10 +25,11 @@ export default function StudentsView() {
   const final = thisBatch();
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
-  const [batch, setBatch] = useState(String(final));
+  const [asked, setAsked] = useState(useSearchParams().get("requests") === "1"); // only students who asked to edit their details
+  const [batch, setBatch] = useState(asked ? "" : String(final));
   const [branch, setBranch] = useState("");
   const [page, setPage] = useState(1);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<StudentRow | null>(null);
 
   // Wait for a pause in typing before searching.
   useEffect(() => {
@@ -38,8 +41,10 @@ export default function StudentsView() {
   if (term) params.set("q", term);
   if (batch) params.set("batch", batch);
   if (branch) params.set("branch", branch);
+  if (asked) params.set("requests", "1");
   const q = useApi<StudentPage>(`/api/officer/students?${params}`);
-  const open = q.data?.items.find((x) => x.id === openId) ?? null;
+  // An answered request drops out of the "Edit requests" list: keep the panel open so the officer sees the confirmation.
+  const open = picked && (q.data?.items.find((x) => x.id === picked.id) ?? { ...picked, edit_request: null });
 
   return (
     <>
@@ -89,6 +94,20 @@ export default function StudentsView() {
               </option>
             ))}
           </select>
+          {(asked || !!q.data?.edit_requests) && (
+            <button
+              type="button"
+              className={`${ui.btn} ${asked ? ui.primary : ui.ghost} ${ui.small}`}
+              aria-pressed={asked}
+              onClick={() => {
+                setAsked(!asked);
+                setBatch(asked ? String(final) : "");
+                setPage(1);
+              }}
+            >
+              Edit requests ({q.data?.edit_requests ?? 0})
+            </button>
+          )}
         </div>
       </div>
 
@@ -117,12 +136,13 @@ export default function StudentsView() {
                   </thead>
                   <tbody>
                     {p.items.map((st) => (
-                      <tr key={st.id} data-click aria-selected={st.id === openId} onClick={() => setOpenId(st.id)}>
+                      <tr key={st.id} data-click aria-selected={st.id === picked?.id} onClick={() => setPicked(st)}>
                         <td className={kit.nowrap}>{st.roll_no ?? "–"}</td>
                         <td>
-                          <button type="button" className={kit.rowLink} onClick={() => setOpenId(st.id)}>
+                          <button type="button" className={kit.rowLink} onClick={() => setPicked(st)}>
                             {st.full_name}
                           </button>
+                          {st.edit_request && <span className={kit.sub}>Asked to edit on-file details</span>}
                           {st.target_role && <span className={kit.sub}>Aiming for {roleName(st.target_role)}</span>}
                         </td>
                         <td>{st.branch ?? "–"}</td>
@@ -158,7 +178,7 @@ export default function StudentsView() {
         }
       </Loader>
 
-      <SidePanel open={!!open} onClose={() => setOpenId(null)} kicker={open ? [open.roll_no, open.branch, open.batch].filter(Boolean).join(", ") : ""} title={open?.full_name ?? ""}>
+      <SidePanel open={!!open} onClose={() => setPicked(null)} kicker={open ? [open.roll_no, open.branch, open.batch].filter(Boolean).join(", ") : ""} title={open?.full_name ?? ""}>
         {open && <StudentDetail key={open.id} st={open} onChange={q.reload} />}
       </SidePanel>
     </>
@@ -219,6 +239,53 @@ function StudentDetail({ st, onChange }: { st: StudentRow; onChange: () => void 
       </div>
 
       <StudentInsight studentId={st.id} mentorId={st.mentor_id} onChange={onChange} />
+      <EditAccess st={st} onChange={onChange} />
     </>
+  );
+}
+
+/** Shown only while the student is waiting for an answer. Allowing it unlocks their on-file details for one save. */
+function EditAccess({ st, onChange }: { st: StudentRow; onChange: () => void }) {
+  const { canDecide } = useStaff();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: "success" | "alert"; text: string } | null>(null);
+
+  async function decide(allow: boolean) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api(`/api/officer/students/${st.id}/edit-access`, { method: "POST", body: { allow } });
+      setMsg({ kind: "success", text: allow ? `${st.full_name} can now edit their details once. We've told them.` : `Declined. We've told ${st.full_name}.` });
+      onChange();
+    } catch (e) {
+      setMsg({ kind: "alert", text: errorText(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!canDecide || (!st.edit_request && !msg)) return null;
+  return (
+    <div className={kit.decide}>
+      <h3 className={kit.panelSub}>Request to edit on-file details</h3>
+      {st.edit_request && (
+        <>
+          <p className={kit.quote}>{st.edit_request.reason}</p>
+          <p className={kit.muted}>
+            Asked on {fmtDate(st.edit_request.requested_at)}. Access works one time: after the student saves, the details lock again and are marked as not
+            checked.
+          </p>
+          <div className={kit.decideRow}>
+            <button type="button" className={`${ui.btn} ${ui.primary} ${ui.small}`} onClick={() => decide(true)} disabled={busy}>
+              {busy ? "Saving…" : "Allow one-time access"}
+            </button>
+            <button type="button" className={`${ui.btn} ${ui.ghost} ${ui.small}`} onClick={() => decide(false)} disabled={busy}>
+              Decline
+            </button>
+          </div>
+        </>
+      )}
+      {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+    </div>
   );
 }

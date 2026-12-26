@@ -87,6 +87,7 @@ export async function resetTesterToSeed(db: SupabaseClient) {
   const [sources, evidence, studentSkills, history] = ["sources", "evidence", "student_skills", "skill_state_history"].map(mine);
   if (!sources.length && !evidence.length) throw new Error("resetTesterToSeed: the generated seed has no rows for the tester (seed changed?); run npm run reset:demo");
   await must(db.from("skill_state_history").delete().eq("student_id", tester.id), "tester history");
+  await must(db.from("removed_skills").delete().eq("student_id", tester.id), "tester removed skills");
   await must(db.from("student_skills").delete().eq("student_id", tester.id), "tester skills");
   await must(db.from("evidence").delete().eq("student_id", tester.id), "tester evidence");
   await must(db.from("sources").delete().eq("student_id", tester.id), "tester sources");
@@ -196,6 +197,7 @@ export async function cleanupTestArtefacts(db: SupabaseClient, snapshot?: Snapsh
       await must(db.from("sources").delete().eq("student_id", tester.id).not("id", "in", inList(t.sources.map((s) => s.id as string))), "tester sources");
       if (t.sources.length) await must(db.from("sources").upsert(t.sources, { onConflict: "id" }), "tester sources");
       if (t.evidence.length) await must(db.from("evidence").upsert(t.evidence, { onConflict: "id" }), "tester evidence");
+      await must(db.from("removed_skills").delete().eq("student_id", tester.id), "tester removed skills");
       await must(db.from("student_skills").delete().eq("student_id", tester.id), "tester skills");
       if (t.skills.length) await must(db.from("student_skills").insert(t.skills), "tester skills");
       await must(db.from("students").update(t.student).eq("id", tester.id), "tester student");
