@@ -1,26 +1,8 @@
 .logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 11px;
+  display: inline-block;
 }
-.name {
+.img {
   display: block;
-  font-family: var(--font-brand);
-  font-size: 25px;
-  line-height: 1;
-  letter-spacing: -0.005em;
-  color: var(--navy);
-}
-.sub {
-  display: block;
-  margin-top: 5px;
-  font-size: 11.5px;
-  letter-spacing: 0.02em;
-  color: var(--muted);
-}
-.light {
-  color: var(--white);
-}
-.lightSub {
-  color: #aab6cc;
+  width: 136px;
+  height: auto;
 }

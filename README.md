@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/placify-mark.svg" width="72" alt="Placify" />
+<img src="docs/assets/placify-logo.png" width="320" alt="Placify" />
 
 # Placify
 

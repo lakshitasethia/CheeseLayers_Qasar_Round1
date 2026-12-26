@@ -1,13 +1,3 @@
-/* The wordmark's face. Canela is licensed: local() uses a copy installed on this machine; for the deployed site,
-   put a web-licensed .woff2 in public/fonts/. Everything else uses the Google fonts loaded in layout.tsx. */
-@font-face {
-  font-family: "Canela";
-  font-weight: 400;
-  font-display: swap;
-  src: local("Canela Regular"), local("Canela-Regular"), local("Canela Text Regular"), local("CanelaText-Regular"),
-    url("/fonts/Canela-Regular.woff2") format("woff2");
-}
-
 :root {
   --navy: #0b1f3f;
   --ink: #071428;
@@ -29,7 +19,6 @@
 
   --font-display: var(--l-display), system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: var(--l-body), system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-brand: "Canela", var(--font-serif-fallback), Georgia, "Times New Roman", serif; /* the wordmark only */
 }
 
 * {

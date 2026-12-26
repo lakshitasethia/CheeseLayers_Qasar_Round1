@@ -92,7 +92,7 @@ export default function StudentShell({ children }: { children: ReactNode }) {
     <div className={side.shellClass}>
       <aside className={s.side}>
         <div className={s.brand}>
-          <Logo tone="light" sub={false} />
+          <Logo tone="light" />
           <SidebarToggle collapsed={side.collapsed} onToggle={side.toggle} />
           <div className={s.mobileActions}>
             {me && <Notifications unread={me.counts.unreadNotifications} onChange={reload} />}

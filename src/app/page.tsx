@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { PlacifyMark, Logo } from "@/components/brand";
+import { Logo, LogoImage } from "@/components/brand";
 import { BadgeCheck, Building, Play, Scale, UserCheck } from "@/components/icons";
 import LandingMotion from "@/components/landing-motion";
 import VoicesShowcase from "@/components/landing-voices";
@@ -289,7 +289,7 @@ export default function Home() {
         <section className={s.closing} aria-labelledby="cta-title">
           <div className={`${s.container} ${s.closingInner}`}>
             <div className={s.closingHead} data-reveal>
-              <PlacifyMark size={44} tone="light" />
+              <LogoImage tone="light" />
               <h2 id="cta-title">
                 <span>Placement season starts early.</span> <span>So should the proof.</span>
               </h2>

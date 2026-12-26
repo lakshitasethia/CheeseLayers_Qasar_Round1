@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Hanken_Grotesk, Newsreader } from "next/font/google";
+import { Bricolage_Grotesque, Hanken_Grotesk } from "next/font/google";
 import "./globals.css";
 
 // Site type: Bricolage Grotesque for headings, Hanken Grotesk for text (see --font-display / --font-body).
-// The Placify wordmark keeps Canela, with Newsreader as its fallback (--font-brand).
 const display = Bricolage_Grotesque({ variable: "--l-display", subsets: ["latin"], weight: ["400", "500", "600"] });
 const body = Hanken_Grotesk({ variable: "--l-body", subsets: ["latin"], weight: ["400", "500", "600"] });
-const serifFallback = Newsreader({ variable: "--font-serif-fallback", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Placify",
@@ -16,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${display.variable} ${body.variable} ${serifFallback.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${display.variable} ${body.variable}`}>
       <body>{children}</body>
     </html>
   );

@@ -149,9 +149,9 @@ a.link:hover {
   gap: 14px;
   padding: 4px 0 22px;
 }
-/* the logo keeps its mark, drops the wordmark */
-.collapsed .brand > a > span {
-  display: none;
+/* the logo shrinks to the narrow rail */
+.collapsed .brand > a > img {
+  width: 48px;
 }
 .collapsed .sideToggle {
   margin-left: 0;
