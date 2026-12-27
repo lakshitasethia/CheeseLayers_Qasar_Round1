@@ -12,7 +12,7 @@ import s from "../mock.module.css";
 type RoundProps = { a: InProgressAttempt; reload: () => void; next: () => void };
 
 // ── timer ────────────────────────────────────────────────────────────
-function useNow() {
+export function useNow() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);

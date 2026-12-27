@@ -100,7 +100,7 @@ export type MockState = {
   interview?: { answers: Record<string, InterviewResult> };
 };
 type AttemptBase = MockSummary & { college_id: string; student_id: string; created_at: string };
-export type InProgressAttempt = AttemptBase & { status: "in_progress"; report: { state: MockState }; questions: MockQuestions };
+export type InProgressAttempt = AttemptBase & { status: "in_progress"; report: { state: MockState }; questions: MockQuestions; switches: number };
 export type CompletedAttempt = AttemptBase & { report: (Partial<MockReport> & { summary?: string; evidenceId?: string }) | null };
 export type Attempt = InProgressAttempt | CompletedAttempt;
 

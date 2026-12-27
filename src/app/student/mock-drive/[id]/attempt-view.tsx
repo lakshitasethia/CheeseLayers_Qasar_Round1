@@ -30,7 +30,7 @@ export default function AttemptView() {
       <Loader q={q} label="Loading this attempt…">
         {(a) =>
           a.status === "in_progress" ? (
-            <ExamLock>
+            <ExamLock id={a.id} startSwitches={(a as InProgressAttempt).switches}>
               <Runner a={a as InProgressAttempt} reload={q.reload} />
             </ExamLock>
           ) : (

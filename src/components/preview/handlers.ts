@@ -3,6 +3,7 @@
 import rolesJson from "../../../data/roles.json";
 import { SKILLS as TAXONOMY } from "@/components/student/labels";
 import type { Drive, Evidence, Match, Me, MockSummary, Notification, SkillView, Source, Student } from "@/components/student/types";
+import { attemptEnds, blockedUntil, MAX_SWITCHES } from "@/lib/engines/mock-rules";
 import * as D from "./data";
 
 export class PreviewError {
@@ -14,6 +15,7 @@ const fail = (status: number, message: string, details?: unknown): never => {
 
 type Mock = MockSummary & {
   report: unknown;
+  switches?: number;
   state?: {
     aptitude?: { startedAt: string; result?: { score: number; max: number; byTopic: Record<string, number>; late: boolean; submittedAt: string } };
     coding?: { startedAt: string; problems: Record<string, { id: string; title: string; tags: string[]; passed: number; total: number; marks: number; late: boolean; tests: boolean[] }> };
@@ -168,7 +170,7 @@ const mockQuestions = () => ({
 const getMock = (id: string) => st().mocks.find((m) => m.id === id) ?? fail(404, "Mock attempt not found");
 const openMock = (id: string) => {
   const m = getMock(id);
-  if (m.status !== "in_progress") fail(409, "This mock attempt is already completed");
+  if (m.status !== "in_progress") fail(409, "This mock attempt has ended. Start a new one.");
   return m;
 };
 const late = (startedAt: string, minutes: number) => Date.now() > Date.parse(startedAt) + minutes * 60_000;
@@ -419,8 +421,12 @@ export async function previewApi(method: string, rawPath: string, body: unknown)
   }
 
   // mock drive
-  if (method === "GET" && p === "/students/me/mock") return s.mocks.map((x) => omit(x, "report", "state"));
+  if (method === "GET" && p === "/students/me/mock") {
+    return s.mocks.filter((x) => x.status === "completed" || (x.status === "locked" ? blockedUntil(x.completed_at) : attemptEnds(x.started_at!) > Date.now()))
+      .map((x) => omit(x, "report", "state", "switches"));
+  }
   if (method === "POST" && p === "/students/me/mock/start") {
+    if (s.mocks.some((x) => x.status === "locked" && blockedUntil(x.completed_at))) fail(403, "You left the exam too many times, so mock drives are blocked for 24 hours");
     const role = String(b.role ?? s.student.target_role ?? "sde");
     const attempt: Mock = {
       id: uid(), role, status: "in_progress", aptitude_score: null, aptitude_max: null, coding_score: null, coding_max: null, interview_score: null,
@@ -432,7 +438,14 @@ export async function previewApi(method: string, rawPath: string, body: unknown)
   if ((r = m(/^\/students\/me\/mock\/([^/]+)$/)) && method === "GET") {
     const x = getMock(r[1]);
     const base = { ...x, college_id: "preview-sie", student_id: s.student.id, created_at: x.started_at };
-    return x.status === "in_progress" ? { ...base, report: { state: x.state ?? {} }, questions: mockQuestions() } : base;
+    return x.status === "in_progress" ? { ...base, report: { state: x.state ?? {} }, questions: mockQuestions(), switches: x.switches ?? 0 } : base;
+  }
+  if (method === "POST" && (r = m(/^\/students\/me\/mock\/([^/]+)\/switch$/))) {
+    const x = openMock(r[1]);
+    x.switches = (x.switches ?? 0) + 1;
+    if (x.switches >= MAX_SWITCHES) Object.assign(x, { status: "locked", completed_at: now() });
+    const until = x.status === "locked" ? blockedUntil(x.completed_at) : null;
+    return done({ switches: x.switches, blockedUntil: until ? new Date(until).toISOString() : null });
   }
   if (method === "POST" && (r = m(/^\/students\/me\/mock\/([^/]+)\/round\/([^/]+)\/start$/))) {
     const x = openMock(r[1]);

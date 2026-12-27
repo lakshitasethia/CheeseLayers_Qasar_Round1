@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { buildReport, codingMarks, drawAptitude, gradeAptitude, interviewMarks, isLate, type BankQ } from "@/lib/engines/mock";
+import { attemptEnds, blockedUntil } from "@/lib/engines/mock-rules";
+
+describe("exam rules", () => {
+  const at = "2026-12-27T10:00:00.000Z";
+  it("unfinished attempts last 24 hours; a lock blocks for 24 hours", () => {
+    expect(new Date(attemptEnds(at)).toISOString()).toBe("2026-12-28T10:00:00.000Z");
+    expect(blockedUntil(null)).toBeNull();
+    expect(blockedUntil(at, Date.parse("2026-12-28T09:59:59Z"))).toBe(Date.parse("2026-12-28T10:00:00Z"));
+    expect(blockedUntil(at, Date.parse("2026-12-28T10:00:00Z"))).toBeNull();
+  });
+});
 
 describe("marks", () => {
   it("coding: 10 × passed/total rounded to 0.5", () => {

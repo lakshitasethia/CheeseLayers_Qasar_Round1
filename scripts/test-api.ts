@@ -1305,6 +1305,20 @@ async function main() {
     const offOne = await api("officer@sie.demo", "GET", `/api/officer/mock/reports/${testerId}`);
     check("officer per-student reports", offOne.status === 200 && offOne.body.data.attempts.some((a: { id: string; report: { marksLost: string[] } }) => a.id === mid && a.report.marksLost.length > 0));
     check("officer@wit → tester's reports 404", (await api("officer@wit.demo", "GET", `/api/officer/mock/reports/${testerId}`)).status === 404);
+    // Exam rules: leaving 5 times ends the attempt and blocks; unfinished attempts drop off after 24 h.
+    const lk = (await api(TESTER, "POST", "/api/students/me/mock/start", { role: "backend" })).body.data.attempt.id as string;
+    const listed = async () => (await api(TESTER, "GET", "/api/students/me/mock")).body.data.find((h: { id: string }) => h.id === lk)?.status;
+    await admin.from("mock_attempts").update({ started_at: new Date(Date.now() - 25 * 3_600_000).toISOString() }).eq("id", lk);
+    check("unfinished attempt older than 24 h: not listed, can't be opened or answered", (await listed()) === undefined
+      && (await api(TESTER, "GET", `/api/students/me/mock/${lk}`)).status === 409 && (await api(TESTER, "POST", `/api/students/me/mock/${lk}/round/aptitude/start`)).status === 409);
+    await admin.from("mock_attempts").update({ started_at: new Date().toISOString() }).eq("id", lk);
+    const sw = [];
+    for (let i = 0; i < 5; i++) sw.push((await api(TESTER, "POST", `/api/students/me/mock/${lk}/switch`)).body.data);
+    check("leaving the exam: counted 1-5, blocked only on the 5th", sw.map((x) => x?.switches).join() === "1,2,3,4,5" && !sw[3].blockedUntil && !!sw[4].blockedUntil, sw);
+    check("blocked: listed as locked, can't open it or start another (403)", (await listed()) === "locked" && (await api(TESTER, "GET", `/api/students/me/mock/${lk}`)).status === 403
+      && (await api(TESTER, "POST", "/api/students/me/mock/start", { role: "backend" })).status === 403);
+    await admin.from("mock_attempts").update({ completed_at: new Date(Date.now() - 25 * 3_600_000).toISOString() }).eq("id", lk);
+    check("a day later: gone from the list, can start again", (await listed()) === undefined && (await api(TESTER, "POST", "/api/students/me/mock/start", { role: "backend" })).status === 201);
     // Skill quiz: Docker (bank has none → ONE generation call on the first run, reused afterwards).
     const quiz = await api(TESTER, "POST", "/api/students/me/quiz/start", { skill: "docker" });
     check("quiz start: 10 MCQs, no keys", quiz.status === 201 && quiz.body.data.questions.length === 10 && !SECRET_KEYS.test(JSON.stringify(quiz.body.data)), quiz.body.error ?? quiz.body.data?.questions?.length);

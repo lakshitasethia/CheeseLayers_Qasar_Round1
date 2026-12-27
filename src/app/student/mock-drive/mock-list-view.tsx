@@ -5,11 +5,14 @@ import { useState } from "react";
 import { api, errorText, useApi } from "@/components/api-client";
 import { ROLES, roleName, skillName } from "@/components/student/labels";
 import { useMe } from "@/components/student/shell";
+import { attemptEnds, blockedUntil, MAX_SWITCHES } from "@/lib/engines/mock-rules";
 import type { MockSummary } from "@/components/student/types";
 import { fmtDate, Loader, Notice, PageHeader, ui } from "@/components/student/ui";
+import { useNow } from "./[id]/rounds";
 import s from "./mock.module.css";
 
 const total = (m: MockSummary) => (m.aptitude_score ?? 0) + (m.coding_score ?? 0) + (m.interview_score ?? 0);
+const clock = (ms: number) => [ms / 3_600_000, (ms / 60_000) % 60, (ms / 1000) % 60].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
 const max = (m: MockSummary) => (m.aptitude_max ?? 0) + (m.coding_max ?? 0) + (m.interview_max ?? 0);
 
 export default function MockListView() {
@@ -32,7 +35,10 @@ export default function MockListView() {
     }
   }
 
-  const inProgress = q.data?.filter((m) => m.status === "in_progress") ?? [];
+  const now = useNow();
+  const left = (m: MockSummary) => attemptEnds(m.started_at ?? "") - now;
+  const inProgress = q.data?.filter((m) => m.status === "in_progress" && left(m) > 0) ?? [];
+  const blocked = blockedUntil(q.data?.find((m) => m.status === "locked")?.completed_at, now);
 
   return (
     <>
@@ -71,14 +77,21 @@ export default function MockListView() {
               ))}
             </select>
           </div>
-          <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={start} disabled={busy}>
+          <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={start} disabled={busy || !!blocked}>
             {busy ? "Drawing questions…" : "Start mock drive"}
           </button>
           {error && <Notice kind="alert">{error}</Notice>}
         </div>
       </section>
 
-      {inProgress.length > 0 && (
+      {blocked && (
+        <div className={s.gap}>
+          <Notice kind="alert">
+            You left the exam {MAX_SWITCHES} times, so mock drives are blocked. You can take one again in <span className={s.countdown}>{clock(blocked - now)}</span>.
+          </Notice>
+        </div>
+      )}
+      {!blocked && inProgress.length > 0 && (
         <p className={`${ui.info} ${s.gap}`}>
           You have {inProgress.length === 1 ? "a mock drive" : `${inProgress.length} mock drives`} in progress.{" "}
           <Link href={`/student/mock-drive/${inProgress[0].id}`} className={ui.textLink}>
@@ -89,8 +102,9 @@ export default function MockListView() {
 
       <h2 className={s.sectionTitle}>Your attempts</h2>
       <Loader q={q} label="Loading attempts…">
-        {(list) =>
-          list.length === 0 ? (
+        {(all) => {
+          const list = all.filter((m) => m.status === "completed" || (m.status === "in_progress" && left(m) > 0));
+          return list.length === 0 ? (
             <div className={ui.empty}>
               <strong>No attempts yet</strong>
               Your first mock drive sets a baseline. Later ones avoid the questions you&apos;ve already seen.
@@ -115,14 +129,19 @@ export default function MockListView() {
                         </span>
                       </>
                     ) : (
-                      <span className={s.inProgress}>In progress</span>
+                      <span className={s.inProgress}>
+                        In progress
+                        <span>
+                          Removed in <span className={s.countdown}>{clock(left(m))}</span> if not finished
+                        </span>
+                      </span>
                     )}
                   </Link>
                 </li>
               ))}
             </ul>
-          )
-        }
+          );
+        }}
       </Loader>
     </>
   );

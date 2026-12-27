@@ -90,6 +90,15 @@
   font-weight: 500;
   color: var(--claimed);
 }
+.inProgress > span {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.countdown {
+  font-variant-numeric: tabular-nums;
+}
 
 /* ---------- exam mode (full screen) ---------- */
 .rules {
@@ -122,9 +131,16 @@
   margin: 0 auto;
   padding: 32px 24px 56px;
 }
+/* the student's name over the questions, so a leaked screenshot or recording can be traced */
+.watermark {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
 .cover {
   position: fixed;
   inset: 0;
+  z-index: 1;
   display: grid;
   place-content: center;
   grid-template-columns: minmax(0, 520px);

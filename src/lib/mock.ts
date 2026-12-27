@@ -6,6 +6,7 @@ import { AppError, type AuthContext } from "@/lib/api";
 import { auditUser } from "@/lib/audit";
 import { buildReport, codingMarks, drawAptitude, gradeAptitude, interviewMarks, isLate, pickFresh, ROUND_MINUTES,
   type AptitudeKey, type AptitudeResult, type CodingProblemResult, type InterviewResult, type MockReport } from "@/lib/engines/mock";
+import { ATTEMPT_HOURS, attemptEnds, blockedUntil, LOCK_HOURS, MAX_SWITCHES } from "@/lib/engines/mock-rules";
 import { getQuestionSecrets, getQuestionsForStudent, type StudentQuestion } from "@/lib/engines/questions";
 import { runCode, type Language, type TestCase } from "@/lib/judge0";
 import { generateJSON } from "@/lib/llm";
@@ -31,6 +32,7 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 export async function startMock(ctx: Ctx, role: string) {
   const roleDef = getStaticData().roles.find((r) => r.slug === role);
   if (!roleDef) throw new AppError(400, `Unknown role "${role}"`);
+  await assertNotBlocked(ctx);
   const db = admin();
   const { data: prev } = await db.from("mock_attempts").select("report").eq("student_id", ctx.userId).order("created_at", { ascending: false }).limit(1).maybeSingle();
   const prevDraw = (prev?.report as { draw?: Partial<Draw> } | null)?.draw ?? {};
@@ -75,12 +77,63 @@ async function safeContent(draw: Draw) {
 }
 
 // ── attempt access ───────────────────────────────────────────────────
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+
+/** Completed attempts stay; unfinished ones and ones ended for leaving the exam drop off after 24 hours. */
+export async function listAttempts(ctx: Ctx) {
+  const { data, error } = await ctx.db.from("mock_attempts")
+    .select("id, role, status, aptitude_score, aptitude_max, coding_score, coding_max, interview_score, interview_max, weak_topics, started_at, completed_at")
+    .eq("student_id", ctx.userId)
+    .or(`status.eq.completed,and(status.eq.in_progress,started_at.gt.${hoursAgo(ATTEMPT_HOURS)}),and(status.eq.locked,completed_at.gt.${hoursAgo(LOCK_HOURS)})`)
+    .order("created_at", { ascending: false });
+  if (error) throw new AppError(500, "Could not load mock attempts", error.message);
+  return data;
+}
+
+async function assertNotBlocked(ctx: Ctx) {
+  const { data, error } = await ctx.db.from("mock_attempts").select("completed_at").eq("student_id", ctx.userId).eq("status", "locked")
+    .order("completed_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new AppError(500, "Could not check your mock drives", error.message);
+  const until = blockedUntil(data?.completed_at);
+  if (until) throw new AppError(403, `You left the exam ${MAX_SWITCHES} times, so mock drives are blocked for ${LOCK_HOURS} hours`, { blockedUntil: new Date(until).toISOString() });
+}
+
+/** An unfinished attempt can only be opened or answered within 24 hours, and not while the student is blocked. */
+async function assertOpen(ctx: Ctx, a: { status: string; started_at: string }) {
+  await assertNotBlocked(ctx);
+  if (a.status !== "in_progress" || attemptEnds(a.started_at) <= Date.now()) throw new AppError(409, "This mock attempt has ended. Start a new one.");
+}
+
+// Switches are counted from the audit log, not the attempt row: saveState rewrites the whole report, so a count kept there could be lost.
+async function countSwitches(ctx: Ctx, id: string) {
+  const { count, error } = await admin().from("audit_log").select("id", { count: "exact", head: true })
+    .eq("college_id", ctx.collegeId).eq("action", "mock_left").eq("entity_id", id);
+  if (error) throw new AppError(500, "Could not count exam exits", error.message);
+  return count ?? 0;
+}
+
+/** The student left the exam. At MAX_SWITCHES the attempt ends ungraded and mock drives are blocked for LOCK_HOURS. */
+export async function recordSwitch(ctx: Ctx, id: string) {
+  const a = await loadAttempt(ctx, id, { forWrite: true });
+  await auditUser(ctx, "mock_left", "mock_attempts", a.id);
+  const switches = await countSwitches(ctx, a.id);
+  if (switches < MAX_SWITCHES) return { switches, blockedUntil: null };
+  const now = new Date().toISOString();
+  const { data, error } = await admin().from("mock_attempts").update({ status: "locked", completed_at: now }).eq("id", a.id).eq("status", "in_progress").select("id");
+  if (error) throw new AppError(500, "Could not end the attempt", error.message);
+  if (data.length) await auditUser(ctx, "mock_locked", "mock_attempts", a.id, { switches });
+  return { switches, blockedUntil: new Date(blockedUntil(now)!).toISOString() };
+}
+
 async function loadAttempt(ctx: Ctx, id: string, opts: { forWrite?: boolean } = {}): Promise<Attempt> {
   if (!z.uuid().safeParse(id).success) throw new AppError(404, "Mock attempt not found");
   const { data } = await ctx.db.from("mock_attempts").select("id, student_id, college_id, role, status, started_at, report").eq("id", id)
     .eq("student_id", ctx.userId).maybeSingle<Attempt>();
   if (!data) throw new AppError(404, "Mock attempt not found");
-  if (opts.forWrite && data.status !== "in_progress") throw new AppError(409, "This mock attempt is already completed");
+  if (opts.forWrite) {
+    if (data.status === "completed") throw new AppError(409, "This mock attempt is already completed");
+    await assertOpen(ctx, data);
+  }
   if (!data.report?.draw) throw new AppError(409, "This attempt has no question draw (seeded history)");
   return data;
 }
@@ -95,9 +148,11 @@ export async function getAttempt(ctx: Ctx, id: string) {
   if (!z.uuid().safeParse(id).success) throw new AppError(404, "Mock attempt not found");
   const { data } = await ctx.db.from("mock_attempts").select("*").eq("id", id).maybeSingle();
   if (!data) throw new AppError(404, "Mock attempt not found");
-  if (data.status !== "in_progress") return data; // completed: the report (no answer keys are ever stored in it)
+  if (data.status === "completed") return data; // the report (no answer keys are ever stored in it)
+  await assertOpen(ctx, data);
   const report = data.report as InProgress;
-  return { ...data, report: { state: report.state }, questions: await safeContent(report.draw) }; // state holds scores/labels only, never keys
+  const [questions, switches] = await Promise.all([safeContent(report.draw), countSwitches(ctx, id)]);
+  return { ...data, report: { state: report.state }, questions, switches }; // state holds scores/labels only, never keys
 }
 
 export async function startRound(ctx: Ctx, id: string, round: string) {
