@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/students/me/import/*": ["./node_modules/pdf-parse/dist/worker/**/*"],
     "/api/officer/jds": ["./node_modules/pdf-parse/dist/worker/**/*"],
+    // Resume fonts are opened by path at runtime (the LaTeX routes measure the page with them too).
+    "/api/students/me/resume*": ["./assets/resume-fonts/*.otf"],
+    "/api/students/me/resume/*": ["./assets/resume-fonts/*.otf"],
+    "/api/students/me/drives/*/apply": ["./assets/resume-fonts/*.otf"],
   },
   partialPrefetching: true,
   // Security headers on every response. No page-wide CSP (would need per-page script hashes; the frontend owns that);

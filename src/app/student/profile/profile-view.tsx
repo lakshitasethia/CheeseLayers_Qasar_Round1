@@ -224,9 +224,15 @@ function ResumeButton({ name }: { name: string }) {
 
   return (
     <div>
-      <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={download} disabled={busy}>
-        <FileText size={16} /> {busy ? "Making your resume…" : "Download resume"}
-      </button>
+      <div className={ui.row}>
+        <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={download} disabled={busy}>
+          <FileText size={16} /> {busy ? "Making your resume…" : "Download resume"}
+        </button>
+        {/* A plain link on purpose: the route answers with a page that hands the LaTeX to Overleaf. */}
+        <a href="/api/students/me/resume/overleaf?include_contact=true" target="_blank" rel="noopener" className={`${ui.btn} ${ui.ghost}`}>
+          Edit on Overleaf
+        </a>
+      </div>
       {error && <Notice kind="alert">{error}</Notice>}
     </div>
   );

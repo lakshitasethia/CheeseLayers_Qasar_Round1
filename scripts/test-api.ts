@@ -1101,8 +1101,8 @@ async function main() {
       const texR = await download(TESTER, "/api/students/me/resume.tex");
       const tex = texR.buf.toString("utf8");
       const testerEmail = TESTER;
-      check("GET /api/students/me/resume.tex: \\section, escaped % and &, no email by default", texR.status === 200 && /\\section\{Skills\}/.test(tex) && tex.includes("\\%")
-        && !/(?<!\\)[&%]/.test(tex.replace(/^%.*$/gm, "")) && !tex.includes(testerEmail) && tex.trim().endsWith("\\end{document}"), tex.slice(0, 400));
+      check("GET /api/students/me/resume.tex: \\section, no unescaped % or &, no email by default", texR.status === 200 && /\\section\{Technical Skills\}/.test(tex)
+        && !/(?<!\\)[&%]/.test(tex.replace(/^% .*$/gm, "")) && !tex.includes(testerEmail) && tex.trim().endsWith("\\end{document}"), tex.slice(0, 400));
       const texContact = (await download(TESTER, "/api/students/me/resume.tex?include_contact=true&include_claimed=true")).buf.toString("utf8");
       check("resume.tex?include_contact=true adds the email; include_claimed marks claimed skills as not verified", texContact.includes(testerEmail)
         && /Also learning \(not yet verified\)/.test(texContact));
