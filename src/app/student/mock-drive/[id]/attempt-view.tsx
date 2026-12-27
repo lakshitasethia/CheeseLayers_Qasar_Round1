@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApi } from "@/components/api-client";
 import { roleName } from "@/components/student/labels";
 import type { Attempt, CompletedAttempt, InProgressAttempt } from "@/components/student/types";
 import { Loader, PageHeader, ui } from "@/components/student/ui";
+import ExamLock from "./exam-lock";
 import Report from "./report";
 import { AptitudeRound, CodingRound, Finish, InterviewRound } from "./rounds";
 import s from "../mock.module.css";
@@ -27,7 +28,15 @@ export default function AttemptView() {
         }
       />
       <Loader q={q} label="Loading this attempt…">
-        {(a) => (a.status === "in_progress" ? <Runner a={a as InProgressAttempt} reload={q.reload} /> : <Report a={a as CompletedAttempt} />)}
+        {(a) =>
+          a.status === "in_progress" ? (
+            <ExamLock>
+              <Runner a={a as InProgressAttempt} reload={q.reload} />
+            </ExamLock>
+          ) : (
+            <Report a={a as CompletedAttempt} />
+          )
+        }
       </Loader>
     </>
   );
@@ -42,8 +51,9 @@ function Runner({ a, reload }: { a: InProgressAttempt; reload: () => void }) {
   };
   const firstOpen: Step = !done.aptitude ? "aptitude" : !done.coding ? "coding" : !done.interview ? "interview" : "finish";
   const [step, setStep] = useState<Step>(firstOpen);
+  const top = useRef<HTMLOListElement>(null);
   useEffect(() => {
-    window.scrollTo({ top: 0 });
+    top.current?.scrollIntoView(); // the exam scrolls inside its own full-screen box, not the window
   }, [step]);
 
   const STEPS: { key: Step; label: string; sub: string }[] = [
@@ -59,7 +69,7 @@ function Runner({ a, reload }: { a: InProgressAttempt; reload: () => void }) {
 
   return (
     <>
-      <ol className={s.steps}>
+      <ol ref={top} className={s.steps}>
         {STEPS.map((x) => (
           <li key={x.key}>
             <button
