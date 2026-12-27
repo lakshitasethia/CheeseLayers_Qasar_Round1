@@ -1,5 +1,6 @@
 // DB side of the placement risk agent: bulk features for a batch, run → one 'risk_flag' approval,
 // executor (stamps + notifies only the students the officer approved).
+import { currentPath } from "@/lib/engines/learning-path";
 import { AppError, type AuthContext } from "@/lib/api";
 import type { Approval } from "@/lib/approvals";
 import { audit, auditUser } from "@/lib/audit";
@@ -31,7 +32,7 @@ export async function featuresFor(students: StudentRow[]): Promise<Map<string, {
     load<{ student_id: string; state: string; skills: { slug: string } }>("student_skills", "student_id, state, skills(slug)"),
     load<{ student_id: string; aptitude_score: number; aptitude_max: number; coding_score: number; coding_max: number; interview_score: number; interview_max: number; completed_at: string }>(
       "mock_attempts", "student_id, aptitude_score, aptitude_max, coding_score, coding_max, interview_score, interview_max, completed_at", true),
-    load<{ student_id: string; id: string; created_at: string; status: string; path_tasks: { status: string }[] }>("learning_paths", "student_id, id, created_at, status, path_tasks(status)"),
+    load<{ student_id: string; id: string; role: string | null; created_at: string; status: string; path_tasks: { status: string }[] }>("learning_paths", "student_id, id, role, created_at, status, path_tasks(status)"),
     load<{ student_id: string; created_at: string }>("evidence", "student_id, created_at"),
     load<{ student_id: string; stage: string; stage_history: { stage: string }[] | null }>("applications", "student_id, stage, stage_history"),
   ]);
@@ -45,7 +46,7 @@ export async function featuresFor(students: StudentRow[]): Promise<Map<string, {
     const coverage = match((gs.get(s.id) ?? []).map((k) => ({ slug: k.skills.slug, state: k.state as "claimed", confidence: null })), req).score / 100;
     const ms = (gm.get(s.id) ?? []).sort((a, b) => a.completed_at.localeCompare(b.completed_at))
       .map((m) => (100 * (m.aptitude_score + m.coding_score + m.interview_score)) / Math.max(1, m.aptitude_max + m.coding_max + m.interview_max));
-    const path = (gp.get(s.id) ?? []).filter((p) => p.status !== "archived").sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+    const path = currentPath((gp.get(s.id) ?? []).filter((p) => p.status !== "archived"), s.target_role);
     const newest = (ge.get(s.id) ?? []).reduce((a, e) => (e.created_at > a ? e.created_at : a), "");
     const decided = (ga.get(s.id) ?? []).filter((a) => a.stage !== "applied" && a.stage !== "withdrawn");
     const shortlisted = decided.filter((a) => SHORTLISTED.has(a.stage) || (a.stage_history ?? []).some((h) => SHORTLISTED.has(h.stage))).length;

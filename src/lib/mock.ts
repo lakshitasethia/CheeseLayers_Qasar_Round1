@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { AppError, type AuthContext } from "@/lib/api";
+import { limitBucket } from "@/lib/accounts";
 import { auditUser } from "@/lib/audit";
 import { buildReport, codingMarks, drawAptitude, gradeAptitude, interviewMarks, isLate, pickFresh, ROUND_MINUTES,
   type AptitudeKey, type AptitudeResult, type CodingProblemResult, type InterviewResult, type MockReport } from "@/lib/engines/mock";
@@ -194,20 +195,24 @@ async function codingQuestion(a: Attempt, qid: string) {
 export async function runSample(ctx: Ctx, id: string, qid: string, language: Language, source: string) {
   const a = await loadAttempt(ctx, id, { forWrite: true });
   const q = await codingQuestion(a, qid);
+  await limitBucket("code-run", ctx.userId);
   const { runner, results } = await runCode({ language, source, tests: q.sampleTests });
   return { runner, tests: results.map((r, i) => ({ ...r, stdin: q.sampleTests[i].stdin, expected: q.sampleTests[i].stdout })) };
 }
 
 /** Hidden tests: marks = 10 × passed/total (nearest 0.5); pass/fail labels only, never hidden inputs/outputs. Best submission counts. */
 export async function submitCode(ctx: Ctx, id: string, qid: string, language: Language, source: string) {
-  const a = await loadAttempt(ctx, id, { forWrite: true });
-  const q = await codingQuestion(a, qid);
+  const before = await loadAttempt(ctx, id, { forWrite: true });
+  const q = await codingQuestion(before, qid);
+  const late = isLate(before.report.state.coding!.startedAt, "coding"); // when they pressed Submit, not when the run ended
   const hidden = ((await getQuestionSecrets([qid])).get(qid)?.hiddenTests ?? []) as TestCase[];
+  await limitBucket("code-run", ctx.userId);
   const { runner, results } = await runCode({ language, source, tests: hidden });
+  const a = await loadAttempt(ctx, id, { forWrite: true }); // again: another problem may have been graded during this run
   const passed = results.filter((r) => r.passed).length;
   const st = a.report.state.coding!;
   const res: CodingProblemResult = { id: qid, title: q.title, tags: q.tags, passed, total: hidden.length, marks: codingMarks(passed, hidden.length),
-    late: isLate(st.startedAt, "coding"), tests: results.map((r) => r.passed) };
+    late, tests: results.map((r) => r.passed) };
   const best = st.problems[qid];
   if (!best || res.marks >= best.marks) st.problems[qid] = res;
   await saveState(a);

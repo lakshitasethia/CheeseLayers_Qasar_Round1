@@ -166,7 +166,7 @@ flowchart LR
 | **Profile data** | GitHub REST API, LeetCode GraphQL, Codeforces API, Credly, Coursera pages | Proof of skills |
 | **Reading files** | pdf-parse, JSZip, PapaParse | Resume PDFs, LinkedIn ZIP and CSV files |
 | **Making files** | PDFKit, SheetJS (xlsx) | PDF resumes and Excel reports |
-| **Code runner** | Judge0 | Runs student code in the mock drive (*not set up on the live site*) |
+| **Code runner** | Vercel Sandbox (Judge0 optional) | Runs student code in the mock drive, each run in its own isolated machine |
 | **Job market data** | Adzuna API | Live job ads (*not set up on the live site*) |
 | **Email** | Resend or SMTP (Nodemailer) | Sending mail (*not set up on the live site*) |
 | **Testing** | Vitest, SQL tests, API test script | Checking logic, college separation and APIs |
@@ -292,7 +292,7 @@ Next.js keeps screens and backend in one project, which is quick for a small tea
 
 **16. What will you build next?**
 1. A pilot with one college, and retraining the risk model on its data.
-2. Judge0, email and Adzuna on the live site.
+2. Email and Adzuna on the live site.
 3. Screens for recruiters, university admins and question review.
 4. More questions and basic proctoring.
 
@@ -302,7 +302,7 @@ Next.js keeps screens and backend in one project, which is quick for a small tea
 
 Know these before presenting, so no question is a surprise.
 
-- **The coding round can't run code on the live site**, because Judge0 is not set up there. Either set it up or don't demo that round live.
+- **The coding round uses Vercel Sandbox's free plan** on the live site: 5,000 runs a month and 10 at the same time. The first C++ or Java run takes about a minute.
 - **Emails are recorded but not sent** on the live site. In-app notifications don't depend on email.
 - **Adzuna is not set up**, so skill demand uses our JDs and stored trend data.
 - **No screens** for recruiters, university admins, question review or company invites. The APIs exist.

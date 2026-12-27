@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api, ApiError, errorText, useApi } from "@/components/api-client";
 import { FileText } from "@/components/icons";
 import { PREVIEW } from "@/components/preview/flag";
-import { ROLES } from "@/components/student/labels";
+import { roleName, ROLES } from "@/components/student/labels";
 import { useMe } from "@/components/student/shell";
 import type { Student } from "@/components/student/types";
 import { Notice, PageHeader, ui } from "@/components/student/ui";
@@ -59,7 +59,9 @@ export default function ProfileView() {
         kind: "success",
         text: r.parent_consent_required ? "Saved. You're under 18, so a parent or guardian also needs to consent." : r.edit_access_used
             ? "Saved. Your one-time access is used up and your on-file details are locked again. Your T&P officer will check the changes."
-            : "Profile saved.",
+            : st?.target_role && st.target_role !== f.target_role
+              ? `Saved. Your learning path now follows ${roleName(f.target_role)}. Your ${roleName(st.target_role)} progress is kept and comes back if you switch back.`
+              : "Profile saved.",
       });
       reloadMe();
       access.reload();

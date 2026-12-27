@@ -67,3 +67,6 @@ export const integrations = {
   smtp: all(env.SMTP_USER, env.SMTP_PASS),
   adzuna: all(env.ADZUNA_APP_ID, env.ADZUNA_APP_KEY),
 };
+
+/** What runs student code (src/lib/judge0.ts). Vercel sets VERCEL=1 in its builds and functions. */
+export const codeRunner = integrations.judge0 ? "judge0" : process.env.VERCEL ? "vercel-sandbox" : process.env.NODE_ENV === "production" ? "none" : "local-dev";

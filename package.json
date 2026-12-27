@@ -39,6 +39,7 @@
     "@gsap/react": "^2.1.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
+    "@vercel/sandbox": "^5.4.1",
     "date-fns": "^4.4.0",
     "gsap": "^3.15.1",
     "jszip": "^3.10.2",

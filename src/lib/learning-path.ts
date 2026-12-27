@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { AppError } from "@/lib/api";
 import { audit } from "@/lib/audit";
 import { fetchRepo } from "@/lib/connectors/github";
-import { buildTasks, checkBrief, rankSkills, toGraph, type Graph, type TaskKind } from "@/lib/engines/learning-path";
+import { buildTasks, checkBrief, currentPath, rankSkills, toGraph, type Graph, type TaskKind } from "@/lib/engines/learning-path";
 import { requirementFromRole } from "@/lib/engines/matching";
 import { marketTrends } from "@/lib/placement";
 import { loadSkills } from "@/lib/skill-views";
@@ -48,7 +48,33 @@ export async function generatePath(studentId: string, role: string, actor: { id:
   return path;
 }
 
-/** The latest non-archived path for the role (built on first read), with task + skill-node statuses merged in. */
+/**
+ * Finished work follows the student: a task done on any of their paths (another target role, or before a rebuild) is done here too.
+ * Not carried: the mock retake, and skills that need doing again (weak in the last mock, or proof expired or expiring).
+ */
+async function carryProgress(path: PathRow) {
+  const [todo, done, skills] = await Promise.all([
+    db().from("path_tasks").select("id, skill_id, kind, title").eq("path_id", path.id).neq("status", "done").neq("kind", "retest"),
+    db().from("path_tasks").select("skill_id, kind, title, evidence_id, learning_paths!inner(student_id)").eq("learning_paths.student_id", path.student_id)
+      .eq("status", "done").neq("path_id", path.id).neq("kind", "retest").order("created_at"),
+    loadSkills(db(), path.student_id),
+  ]);
+  for (const r of [todo, done]) if (r.error) throw new Error(`path_tasks: ${r.error.message}`);
+  if (!todo.data!.length || !done.data!.length) return;
+  const ids = await skillIdMap();
+  const redo = new Set([...path.graph.nodes.filter((n) => n.type === "skill" && (n.data.gap === "weak" || n.data.gap === "expiring")).map((n) => n.data.slug as string),
+    ...skills.filter((s) => s.state === "expired").map((s) => s.slug)].map((slug) => ids.get(slug)));
+  const key = (t: { skill_id: string | null; kind: string; title: string | null }) => `${t.skill_id}|${t.kind}|${t.title}`;
+  const finished = new Map(done.data!.map((t) => [key(t), t.evidence_id as string | null]));
+  const carried = todo.data!.filter((t) => t.skill_id && !redo.has(t.skill_id) && finished.has(key(t)));
+  if (!carried.length) return;
+  const res = await Promise.all(carried.map((t) => db().from("path_tasks").update({ status: "done", evidence_id: finished.get(key(t)) }).eq("id", t.id)));
+  for (const r of res) if (r.error) throw new Error(`path_tasks: ${r.error.message}`);
+  await audit({ collegeId: path.college_id, actorId: null, actorType: "system", action: "path_progress_carried", entity: "learning_paths", entityId: path.id,
+    payload: { role: path.role, tasks: carried.map((t) => t.id) } });
+}
+
+/** The student's saved path for the role (built on first read), so switching target role and back restores it, with live statuses merged in. */
 export async function getPath(studentId: string, role: string) {
   const { data: existing, error } = await db().from("learning_paths").select("*").eq("student_id", studentId).eq("role", role)
     .neq("status", "archived").order("created_at", { ascending: false }).limit(1).maybeSingle<PathRow>();
@@ -56,6 +82,7 @@ export async function getPath(studentId: string, role: string) {
   // Seeded/legacy paths predate the React Flow graph shape: rebuild them once.
   const path = existing && Array.isArray(existing.graph?.nodes) && existing.graph.nodes[0]?.position
     ? existing : await generatePath(studentId, role, { id: null, type: "system" });
+  await carryProgress(path);
   return pathView(path);
 }
 
@@ -158,19 +185,18 @@ async function checkProject(studentId: string, collegeId: string, slug: string, 
     : `${brief.title} accepted as evidence, but ${slug} isn't verified yet: ${(skill?.explanation as { summary?: string } | null)?.summary ?? "needs more commit history"}` };
 }
 
-/** Officer view: completion distribution (quartiles) + skills most often left unfinished, over active/completed paths. */
+/** Officer view: completion distribution (quartiles) + skills most often left unfinished, over each student's path for their target role. */
 export async function pathSummary(collegeId: string, opts: { batch?: number; dept?: string | null }) {
-  let q = db().from("students").select("id").eq("college_id", collegeId);
+  let q = db().from("students").select("id, target_role").eq("college_id", collegeId);
   if (opts.batch) q = q.eq("batch", opts.batch);
   if (opts.dept) q = q.eq("branch", opts.dept);
   const { data: students, error } = await q;
   if (error) throw new Error(`students: ${error.message}`);
-  const ids = new Set(students.map((s) => s.id as string));
-  const { data: paths, error: pErr } = await db().from("learning_paths").select("id, student_id, created_at").eq("college_id", collegeId).neq("status", "archived");
+  const { data: paths, error: pErr } = await db().from("learning_paths").select("id, student_id, role, created_at").eq("college_id", collegeId).neq("status", "archived");
   if (pErr) throw new Error(`learning_paths: ${pErr.message}`);
-  const latest = new Map<string, { id: string; created_at: string }>();
-  for (const p of paths) if (ids.has(p.student_id) && (latest.get(p.student_id)?.created_at ?? "") < p.created_at) latest.set(p.student_id, p);
-  const pathIds = [...latest.values()].map((p) => p.id);
+  const byStudent = new Map<string, typeof paths>();
+  for (const p of paths) byStudent.set(p.student_id, [...(byStudent.get(p.student_id) ?? []), p]);
+  const pathIds = students.flatMap((s) => currentPath(byStudent.get(s.id) ?? [], s.target_role)?.id ?? []) as string[];
   const tasks: { path_id: string; status: string; kind: string; skill_id: string | null }[] = [];
   for (let i = 0; i < pathIds.length; i += 200) {
     const { data, error: tErr } = await db().from("path_tasks").select("path_id, status, kind, skill_id").in("path_id", pathIds.slice(i, i + 200));
@@ -192,7 +218,7 @@ export async function pathSummary(collegeId: string, opts: { batch?: number; dep
   const slugOf = new Map([...(await skillIdMap())].map(([slug, id]) => [id, slug]));
   const names = new Map(getStaticData().skills.map((s) => [s.slug, s.name]));
   return {
-    students: ids.size, withPath: pathIds.length, distribution: buckets,
+    students: students.length, withPath: pathIds.length, distribution: buckets,
     avgCompletionPct: pathIds.length ? Math.round((100 * pathIds.reduce((a, id) => { const ts = byPath.get(id) ?? []; return a + (ts.length ? ts.filter((t) => t.status === "done").length / ts.length : 0); }, 0)) / pathIds.length) : 0,
     stuckSkills: [...stuck].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, n]) => ({ slug: slugOf.get(id), name: names.get(slugOf.get(id) ?? ""), students: n })),
   };

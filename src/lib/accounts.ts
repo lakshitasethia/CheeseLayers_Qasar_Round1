@@ -68,7 +68,7 @@ export async function limit(key: string, max: number, windowSec: number) {
 export const LIMITS = {
   "llm:interview-answer": [30, 3600], "llm:quiz-generate": [5, 3600], "llm:jd-extract": [30, 3600], "llm:parse-reply": [20, 3600],
   "llm:heatmap-summary": [10, 3600], "llm:interview-generate": [10, 3600], "llm:document-import": [10, 3600], "llm:mock-summary": [30, 3600], "llm:resume-project": [20, 3600],
-  export: [30, 600], search: [120, 3600], resume: [30, 600],
+  "code-run": [80, 3600], export: [30, 600], search: [120, 3600], resume: [30, 600],
 } as const satisfies Record<string, readonly [number, number]>;
 export type Bucket = keyof typeof LIMITS;
 export const limitBucket = (bucket: Bucket, who: string) => limit(`${bucket}:${who}`, LIMITS[bucket][0], LIMITS[bucket][1]);

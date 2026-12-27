@@ -28,7 +28,7 @@ async function main() {
   }
   add("env", "CRON_SECRET set (crons need it)", !!env.CRON_SECRET);
   add("env", "mail provider", "info", integrations.resend ? "resend" : integrations.smtp ? "smtp" : "outbox (recorded only)");
-  add("env", "code runner", "info", integrations.judge0 ? "judge0" : "local-dev runner (not in production)");
+  add("env", "code runner", "info", integrations.judge0 ? "judge0" : "local-dev runner here, Vercel Sandbox on Vercel");
   add("env", "DEMO_FREEZE", "info", env.DEMO_FREEZE === "1" ? "on: only scripted demo actions can write" : "off");
 
   // ── DB

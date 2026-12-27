@@ -94,7 +94,7 @@ export default function LearningPathView() {
           q.data &&
           (confirming ? (
             <div className={s.confirm}>
-              <span>Start a fresh path from your current gaps?</span>
+              <span>Rebuild from your current gaps? Finished tasks stay done.</span>
               <button type="button" className={`${ui.btn} ${ui.primary} ${ui.small}`} onClick={rebuild} disabled={rebuilding}>
                 {rebuilding ? "Rebuilding…" : "Rebuild"}
               </button>
@@ -214,7 +214,10 @@ function Roadmap({ view, onChange }: { view: PathView; onChange: () => void }) {
       <section className={s.summary} aria-label="Progress">
         <div className={s.summaryText}>
           <p>
-            For <strong>{roleName(view.path.role)}</strong> · {steps.length} skill{steps.length === 1 ? "" : "s"}
+            For <strong>{roleName(view.path.role)}</strong> · {steps.length} skill{steps.length === 1 ? "" : "s"} ·{" "}
+            <Link href="/student/profile" className={s.roleLink} title="Your progress on this path is saved and comes back if you switch back">
+              Change target role
+            </Link>
           </p>
           <p>
             <strong>

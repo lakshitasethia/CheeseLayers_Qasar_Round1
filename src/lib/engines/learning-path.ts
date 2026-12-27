@@ -103,6 +103,11 @@ export function toGraph(nodes: SkillNode[], tasks: TaskSpec[]): Graph {
   return g;
 }
 
+/** Of a student's live paths (one per role they've tried), the one for their target role, else the newest. */
+export function currentPath<T extends { role: string | null; created_at: string }>(paths: T[], targetRole: string | null): T | undefined {
+  return [...paths].sort((a, b) => Number(b.role === targetRole) - Number(a.role === targetRole) || b.created_at.localeCompare(a.created_at))[0];
+}
+
 export type RepoFacts = { files: string[]; deps: string[]; languages: Record<string, number> };
 
 /** Does a repo satisfy a brief's detect rule? Every kind the brief names must match at least once. Returns what's missing. */

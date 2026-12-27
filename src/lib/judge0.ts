@@ -1,17 +1,16 @@
-// Code runner. Judge0 (batch submissions, base64, polled with backoff) when JUDGE0_URL/KEY are set.
-// Otherwise, outside production only, a local dev runner (child_process, temp dir, 5 s per test,
-// python3/node only) flagged runner:'local-dev'. Production without Judge0 → 503.
+// Code runner. Judge0 when JUDGE0_URL/KEY are set; on Vercel, Vercel Sandbox (an isolated VM per run, no key needed);
+// outside production, this machine. The last two run the same script (HARNESS). Production with none of them → 503.
 import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AppError } from "@/lib/api";
-import { env, integrations } from "@/lib/env";
+import { codeRunner, env } from "@/lib/env";
 
 export type Language = "python3" | "cpp" | "java" | "javascript";
 export type TestCase = { stdin: string; stdout: string };
 export type TestResult = { passed: boolean; stdout: string; stderr: string; time: number | null; status: string };
-export type RunResult = { runner: "judge0" | "local-dev"; results: TestResult[] };
+export type RunResult = { runner: "judge0" | "vercel-sandbox" | "local-dev"; results: TestResult[] };
 
 const TIMEOUT_MS = 5000;
 const JUDGE0_LANG: Record<Language, number> = { python3: 71, cpp: 54, java: 62, javascript: 63 };
@@ -23,9 +22,10 @@ export const sameOutput = (a: string, b: string) => {
 };
 
 export async function runCode(p: { language: Language; source: string; tests: TestCase[] }): Promise<RunResult> {
-  if (integrations.judge0) return { runner: "judge0", results: await runJudge0(p) };
-  if (process.env.NODE_ENV === "production") throw new AppError(503, "code runner not configured");
-  return { runner: "local-dev", results: await runLocal(p) };
+  if (codeRunner === "none") throw new AppError(503, "code runner not configured");
+  if (codeRunner === "judge0") return { runner: codeRunner, results: await runJudge0(p) };
+  const raw = await (codeRunner === "vercel-sandbox" ? runSandbox(p) : runLocal(p));
+  return { runner: codeRunner, results: readHarness(raw, p.tests) };
 }
 
 // ── Judge0 ────────────────────────────────────────────────────────────
@@ -64,44 +64,112 @@ async function runJudge0({ language, source, tests }: { language: Language; sour
   throw new AppError(504, "Judge0 did not finish in time");
 }
 
-// ── Local dev runner ──────────────────────────────────────────────────
-const LOCAL: Partial<Record<Language, { file: string; cmd: string }>> = { python3: { file: "main.py", cmd: "python3" }, javascript: { file: "main.js", cmd: "node" } };
+// ── Harness: Vercel Sandbox and local dev ─────────────────────────────
+const FILE: Record<Language, string> = { python3: "main.py", javascript: "main.js", cpp: "main.cpp", java: "Main.java" };
 
-async function runLocal({ language, source, tests }: { language: Language; source: string; tests: TestCase[] }): Promise<TestResult[]> {
-  const lang = LOCAL[language];
-  if (!lang) throw new AppError(400, `The local dev runner supports python3 and javascript only (got ${language}); configure Judge0 for ${language}`);
-  const dir = await mkdtemp(join(tmpdir(), "placify-run-"));
+/** Compiles once, runs every input, prints one JSON line. Expected outputs never enter the machine that runs student code. */
+const HARNESS = `
+import json, os, re, resource, signal, subprocess, sys, time
+lang, limit = sys.argv[1], float(sys.argv[2])
+inputs = json.load(open("inputs.json"))
+CAP = 64000
+def run(cmd, stdin, secs):
+    t = time.time()
+    with open("out.txt", "wb") as o, open("err.txt", "wb") as e:
+        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=o, stderr=e, start_new_session=True,
+            preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (8000000, 8000000)))
+        late = False
+        try: p.communicate(stdin.encode(), timeout=secs)
+        except subprocess.TimeoutExpired: late = True
+        try: os.killpg(p.pid, signal.SIGKILL)
+        except OSError: pass
+        p.wait()
+    read = lambda f: open(f, "rb").read(CAP).decode("utf8", "replace")
+    return {"code": p.returncode, "late": late, "stdout": read("out.txt"), "stderr": read("err.txt"), "time": round(time.time() - t, 3)}
+build = None
+if lang == "cpp": build, cmd = ["g++", "-O2", "-std=c++17", "-o", "main", "main.cpp"], ["./main"]
+elif lang == "java":
+    m = re.search(r"public\\s+(?:final\\s+)?class\\s+(\\w+)", open("Main.java").read())
+    name = m.group(1) if m else "Main"
+    if name != "Main": os.rename("Main.java", name + ".java")
+    build, cmd = ["javac", "-encoding", "UTF-8", name + ".java"], ["java", "-Xmx512m", "-cp", ".", name]
+elif lang == "python3": cmd = ["python3", "main.py"]
+else: cmd = ["node", "main.js"]
+r = run(build, "", 30) if build else None
+if r and (r["late"] or r["code"] != 0): print(json.dumps({"compile": r["stderr"] or "Compilation timed out"}))
+else: print(json.dumps({"runs": [run(cmd, i, limit) for i in inputs]}))
+`;
+type HarnessRun = { code: number; late: boolean; stdout: string; stderr: string; time: number };
+
+const harnessFiles = (p: { language: Language; source: string; tests: TestCase[] }) => [
+  { path: "harness.py", content: HARNESS },
+  { path: "inputs.json", content: JSON.stringify(p.tests.map((t) => t.stdin)) },
+  { path: FILE[p.language], content: p.source },
+];
+const harnessArgs = (language: Language) => ["harness.py", language, String(TIMEOUT_MS / 1000)];
+
+export function readHarness(raw: string, tests: TestCase[]): TestResult[] {
+  let out: { compile?: string; runs?: HarnessRun[] };
   try {
-    const file = join(dir, lang.file);
-    await writeFile(file, source);
-    const results: TestResult[] = [];
-    for (const t of tests) results.push(await runOne(lang.cmd, file, dir, t));
-    return results;
+    out = JSON.parse(raw);
+  } catch {
+    throw new AppError(502, "The code runner stopped before finishing. Please run it again.");
+  }
+  if (out.compile !== undefined) return tests.map(() => ({ passed: false, stdout: "", stderr: out.compile!, time: null, status: "Compilation Error" }));
+  return tests.map((t, i) => {
+    const r = out.runs![i];
+    const status = r.late ? "Time Limit Exceeded" : r.code !== 0 ? "Runtime Error" : sameOutput(r.stdout, t.stdout) ? "Accepted" : "Wrong Answer";
+    return { passed: status === "Accepted", stdout: r.stdout, stderr: r.stderr, time: r.time, status };
+  });
+}
+
+// The default image has Python and Node. C++ and Java run on copies of a sandbox prepared once with their compilers
+// (the first such run takes about a minute; it is prepared again if nobody used it for 30 days).
+const TOOLCHAIN = "placify-toolchain-v1";
+const REGION = "hnd1"; // next to the functions (vercel.json); a copy has to run where its original lives
+
+async function runSandbox(p: { language: Language; source: string; tests: TestCase[] }): Promise<string> {
+  const { Sandbox } = await import("@vercel/sandbox");
+  const opts = { region: REGION, resources: { vcpus: 1 }, timeout: 120_000, persistent: false, networkPolicy: "deny-all" } as const;
+  const prepare = async () => {
+    const box = await Sandbox.getOrCreate({ name: TOOLCHAIN, region: REGION, resources: { vcpus: 2 }, timeout: 280_000, persistent: true, onCreate: async (b) => {
+      const r = await b.runCommand({ cmd: "bash", args: ["-c", "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends g++ default-jdk-headless"], sudo: true });
+      if (r.exitCode !== 0) {
+        const why = (await r.stderr()).slice(-300);
+        await b.delete(); // never leave a half-prepared one behind
+        throw new Error(`toolchain: ${why}`);
+      }
+    } });
+    await box.stop(); // saves its disk, which is what the copies start from
+  };
+  const copy = () => Sandbox.fork({ sourceSandbox: TOOLCHAIN, ...opts });
+  let box: Awaited<ReturnType<typeof copy>> | null = null;
+  try {
+    box = p.language === "cpp" || p.language === "java" ? await copy().catch(async () => { await prepare(); return copy(); }) : await Sandbox.create(opts);
+    await box.writeFiles(harnessFiles(p));
+    const r = await box.runCommand({ cmd: "python3", args: harnessArgs(p.language), timeoutMs: 100_000 });
+    return await r.stdout();
+  } catch (e) {
+    console.error("[code-runner] sandbox failed", e);
+    throw new AppError(503, "The code runner is busy. Your code is saved: wait a few seconds and try again.");
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await box?.delete().catch(() => {});
   }
 }
 
-function runOne(cmd: string, file: string, cwd: string, t: TestCase): Promise<TestResult> {
-  return new Promise((resolve) => {
-    const started = Date.now();
-    // ponytail: no sandbox (dev only, NODE_ENV !== production); Judge0 isolates untrusted code in real deployments.
-    const child = spawn(cmd, [file], { cwd, env: { PATH: process.env.PATH ?? "", NODE_ENV: process.env.NODE_ENV }, stdio: ["pipe", "pipe", "pipe"] });
-    let stdout = "";
-    let stderr = "";
-    let timedOut = false;
-    const cap = (s: string, chunk: Buffer) => (s.length < 64_000 ? s + chunk.toString() : s);
-    child.stdout.on("data", (c: Buffer) => (stdout = cap(stdout, c)));
-    child.stderr.on("data", (c: Buffer) => (stderr = cap(stderr, c)));
-    const timer = setTimeout(() => { timedOut = true; child.kill("SIGKILL"); }, TIMEOUT_MS);
-    child.on("error", (e) => { clearTimeout(timer); resolve({ passed: false, stdout, stderr: String(e), time: null, status: "Runner error" }); });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      const time = (Date.now() - started) / 1000;
-      const status = timedOut ? "Time Limit Exceeded" : code === 0 ? (sameOutput(stdout, t.stdout) ? "Accepted" : "Wrong Answer") : "Runtime Error";
-      resolve({ passed: status === "Accepted", stdout, stderr, time, status });
+// ponytail: no isolation (dev only, codeRunner is never "local-dev" in production).
+async function runLocal(p: { language: Language; source: string; tests: TestCase[] }): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "placify-run-"));
+  try {
+    await Promise.all(harnessFiles(p).map((f) => writeFile(join(dir, f.path), f.content)));
+    return await new Promise((resolve, reject) => {
+      const child = spawn("python3", harnessArgs(p.language), { cwd: dir, env: { PATH: process.env.PATH ?? "", NODE_ENV: process.env.NODE_ENV } });
+      let out = "";
+      child.stdout.on("data", (c: Buffer) => (out += c.toString()));
+      child.on("error", reject);
+      child.on("close", () => resolve(out));
     });
-    child.stdin.on("error", () => {}); // process may exit before reading stdin
-    child.stdin.end(t.stdin);
-  });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTasks, checkBrief, rankSkills, toGraph } from "@/lib/engines/learning-path";
+import { buildTasks, checkBrief, currentPath, rankSkills, toGraph } from "@/lib/engines/learning-path";
 import { requirementFromRole } from "@/lib/engines/matching";
 
 const backend = requirementFromRole("backend");
@@ -51,6 +51,13 @@ describe("learning path", () => {
     expect(g.nodes.filter((x) => x.type === "skill").length).toBe(nodes.length);
     expect(g.nodes.filter((x) => x.type !== "skill").length).toBe(tasks.length);
     expect(g.edges.every((e) => g.nodes.some((x) => x.id === e.source) && g.nodes.some((x) => x.id === e.target))).toBe(true);
+  });
+
+  it("the current path is the target role's, even when another role's is newer", () => {
+    const paths = [{ role: "backend", created_at: "2026-01-01" }, { role: "sde", created_at: "2026-02-01" }];
+    expect(currentPath(paths, "backend")?.role).toBe("backend");
+    expect(currentPath(paths, "devops-cloud")?.role).toBe("sde");
+    expect(currentPath([], "sde")).toBeUndefined();
   });
 
   it("checks a repo against a brief and says what's missing", () => {

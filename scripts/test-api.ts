@@ -816,7 +816,7 @@ async function main() {
       return record(null, body === undefined ? "GET" : "POST", path, body, { status: res.status, body: await res.json().catch(() => ({ ok: false })) } as Res);
     };
     const feat = await anon("/api/meta/features");
-    check("GET /api/meta/features (public): codeRunner / mail / liveJobs", feat.status === 200 && ["judge0", "local-dev", "none"].includes(feat.body.data?.codeRunner)
+    check("GET /api/meta/features (public): codeRunner / mail / liveJobs", feat.status === 200 && ["judge0", "vercel-sandbox", "local-dev", "none"].includes(feat.body.data?.codeRunner)
       && ["resend", "smtp", "outbox"].includes(feat.body.data.mail) && typeof feat.body.data.liveJobs === "boolean", feat.body);
     const su = { password: "Placify-test-2026", full_name: "Q Test Student", roll_no: `QT-${tag}`, branch: "cse", batch: 2028 };
     const s1 = await anon("/api/auth/signup", { ...su, email: qmail("dom") });

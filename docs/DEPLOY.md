@@ -38,7 +38,7 @@ Import the repo (framework: Next.js; build: `npm run build`). Add these **Enviro
 | `RESEND_API_KEY` + `MAIL_FROM` | no | Real email. Without them mail is only recorded in `outbox`. Mail to demo domains (`.demo`, `.invalid`, `.test`, `example.*`) is never delivered |
 | `SMTP_USER` + `SMTP_PASS` (+ `SMTP_HOST`, `SMTP_PORT`) | no | Used instead of Resend when Resend isn't set |
 | `GITHUB_CLIENT_ID` + `GITHUB_CLIENT_SECRET` | no | GitHub OAuth (account linking) |
-| `JUDGE0_URL` + `JUDGE0_KEY` | no | Code runner for the mock coding round. Without them production has **no** runner (the local runner is dev-only) |
+| `JUDGE0_URL` + `JUDGE0_KEY` | no | Code runner for the mock coding round. Without them the live site uses Vercel Sandbox, which needs no key (Hobby: 5,000 runs a month, 10 at once) |
 | `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` | no | Live job-demand feed for the market scan. Seeded trends are used without it |
 | `HERO_GITHUB_USERNAME`, `HERO_LEETCODE_USERNAME`, `HERO_CODEFORCES_HANDLE` | seed only | Only `npm run seed` reads these; you don't need them on Vercel |
 | `SUPABASE_DB_URL` | tests only | Used by `test:rls`, `test:all` and scratch SQL; you don't need it on Vercel |
