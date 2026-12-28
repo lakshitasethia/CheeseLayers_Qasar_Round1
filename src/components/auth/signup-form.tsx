@@ -1,9 +1,10 @@
 "use client";
-// Student self-signup (POST /api/auth/signup). The college comes from the email's domain, or from an invite code
-// the placement office hands out (needed for a personal address such as Gmail). The account works straight away.
+// Student self-signup: the form (POST /api/auth/signup) emails a one-time code, and entering it (POST /api/auth/signup/verify)
+// creates the account. The college comes from the email's domain, or from an invite code the placement office hands out
+// (needed for a personal address such as Gmail).
 import Link from "next/link";
-import { useState } from "react";
-import { api, errorText } from "@/components/api-client";
+import { useEffect, useState } from "react";
+import { api, ApiError, errorText } from "@/components/api-client";
 import { Check, Eye, EyeOff, Lock } from "@/components/icons";
 import { PASSWORD_RULES, passwordProblems } from "@/lib/password";
 import s from "./auth.module.css";
@@ -11,6 +12,7 @@ import s from "./auth.module.css";
 type Fields = "full_name" | "email" | "invite_code" | "roll_no" | "branch" | "batch" | "password";
 type Errors = Partial<Record<Fields, string>>;
 type Done = { email: string; college: string };
+type Sent = { email: string; code_length: number; expires_in_minutes: number; resend_after_seconds: number };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const BRANCHES = ["CSE", "IT", "DS", "EXTC", "MECH"];
@@ -36,35 +38,76 @@ export default function SignupForm() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const [sent, setSent] = useState<Sent | null>(null);
+  const [code, setCode] = useState("");
+  const [wait, setWait] = useState(0); // seconds until another code can be sent
+  const [resent, setResent] = useState(false);
+
+  useEffect(() => {
+    if (!wait) return;
+    const t = window.setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [wait]);
 
   const set = (k: Fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const found = validate(form);
-    setErrors(found);
+  const details = () => ({
+    full_name: form.full_name.trim(),
+    email: form.email.trim(),
+    ...(form.invite_code.trim() ? { invite_code: form.invite_code.trim() } : {}),
+    roll_no: form.roll_no.trim(),
+    branch: form.branch,
+    batch: Number(form.batch),
+    password: form.password,
+  });
+
+  async function run(work: () => Promise<void>) {
     setFailure(null);
-    if (Object.keys(found).length) return;
+    setResent(false);
     setBusy(true);
     try {
-      const r = await api<{ college: { name: string } }>("/api/auth/signup", {
-        method: "POST",
-        body: {
-          full_name: form.full_name.trim(),
-          email: form.email.trim(),
-          ...(form.invite_code.trim() ? { invite_code: form.invite_code.trim() } : {}),
-          roll_no: form.roll_no.trim(),
-          branch: form.branch,
-          batch: Number(form.batch),
-          password: form.password,
-        },
-      });
-      setDone({ email: form.email.trim(), college: r.college.name });
+      await work();
     } catch (err) {
       setFailure(errorText(err));
     } finally {
       setBusy(false);
     }
+  }
+
+  async function sendCode() {
+    const r = await api<Sent>("/api/auth/signup", { method: "POST", body: details() });
+    setSent(r);
+    setCode("");
+    setWait(r.resend_after_seconds);
+  }
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const found = validate(form);
+    setErrors(found);
+    setFailure(null);
+    if (Object.keys(found).length) return;
+    void run(sendCode);
+  }
+
+  const onResend = () =>
+    run(async () => {
+      try {
+        await sendCode();
+        setResent(true);
+      } catch (err) {
+        const retry = err instanceof ApiError && err.status === 429 ? (err.details as { retryAfter?: number } | undefined)?.retryAfter : undefined;
+        if (retry) setWait(retry);
+        throw err;
+      }
+    });
+
+  function onVerify(e: React.FormEvent) {
+    e.preventDefault();
+    void run(async () => {
+      const r = await api<{ college: { name: string } }>("/api/auth/signup/verify", { method: "POST", body: { ...details(), code } });
+      setDone({ email: form.email.trim(), college: r.college.name });
+    });
   }
 
   if (done)
@@ -77,6 +120,63 @@ export default function SignupForm() {
         <Link href="/login" className={s.submit} style={{ display: "block", textAlign: "center", textDecoration: "none" }}>
           Log in
         </Link>
+      </>
+    );
+
+  if (sent)
+    return (
+      <>
+        <h1 className={s.title}>Check your email</h1>
+        <p className={s.lede}>
+          We sent a code ({sent.code_length} digits) to <strong>{sent.email}</strong>. It works for {sent.expires_in_minutes} minutes. If you can&apos;t see it,
+          check your spam folder.
+        </p>
+        <form className={s.form} onSubmit={onVerify} noValidate>
+          {failure && (
+            <p className={s.error} role="alert">
+              {failure}
+            </p>
+          )}
+          {resent && (
+            <p className={s.hint} role="status">
+              New code sent. Older codes no longer work.
+            </p>
+          )}
+          <Field id="code" label="Code">
+            <input
+              id="code"
+              className={s.input}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
+              required
+              maxLength={sent.code_length}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+            />
+          </Field>
+          <button className={s.submit} type="submit" disabled={busy || code.length !== sent.code_length}>
+            {busy ? "One moment…" : "Verify and create account"}
+          </button>
+        </form>
+        <p className={s.switch}>
+          <button type="button" className={s.textBtn} onClick={onResend} disabled={busy || wait > 0}>
+            {wait > 0 ? `Resend code in ${wait}s` : "Resend code"}
+          </button>
+          {" · "}
+          <button
+            type="button"
+            className={s.textBtn}
+            disabled={busy}
+            onClick={() => {
+              setSent(null);
+              setFailure(null);
+              setResent(false);
+            }}
+          >
+            Change my details
+          </button>
+        </p>
       </>
     );
 
@@ -178,7 +278,7 @@ export default function SignupForm() {
         </Field>
 
         <button className={s.submit} type="submit" disabled={busy}>
-          {busy ? "Creating your account…" : "Create account"}
+          {busy ? "Sending your code…" : "Continue"}
         </button>
         <p className={s.fine}>
           We only read sources you choose to connect, and you can withdraw consent at any time. Officers and recruiters get their accounts from the placement

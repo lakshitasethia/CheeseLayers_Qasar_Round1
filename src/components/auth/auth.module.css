@@ -101,6 +101,22 @@
   font-weight: 500;
   border-bottom: 1px solid var(--gold);
 }
+.textBtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.textBtn:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
+}
 
 .demo {
   margin-top: 36px;

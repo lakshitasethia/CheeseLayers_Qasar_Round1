@@ -819,26 +819,42 @@ async function main() {
     check("GET /api/meta/features (public): codeRunner / mail / liveJobs", feat.status === 200 && ["judge0", "vercel-sandbox", "local-dev", "none"].includes(feat.body.data?.codeRunner)
       && ["resend", "smtp", "outbox"].includes(feat.body.data.mail) && typeof feat.body.data.liveJobs === "boolean", feat.body);
     const su = { password: "Placify-test-2026", full_name: "Q Test Student", roll_no: `QT-${tag}`, branch: "cse", batch: 2028 };
-    const s1 = await anon("/api/auth/signup", { ...su, email: qmail("dom") });
+    // Test addresses never get mail, so the service role issues a fresh code (which replaces the one just requested).
+    const freshCode = async (email: string) => (await admin.auth.admin.generateLink({ type: "signup", email, password: "Stranger-pass-1" })).data.properties?.email_otp ?? "";
+    const pwLogin = (email: string, password: string) => createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } })
+      .auth.signInWithPassword({ email, password });
+    const verify = (body: Record<string, unknown>) => anon("/api/auth/signup/verify", body);
+    const s0 = await anon("/api/auth/signup", { ...su, email: qmail("dom") });
+    check("signup step 1 → 202, code requested, no profile yet and the code isn't in the response", s0.status === 202 && s0.body.data.code_length >= 6 && !("code" in s0.body.data)
+      && !(await admin.from("profiles").select("id").eq("email", qmail("dom")).maybeSingle()).data, s0.body);
+    check("asking for another code within a minute → 429 (or a new minute → 202)", [429, 202].includes((await anon("/api/auth/signup", { ...su, email: qmail("dom") })).status));
+    const s1Code = await freshCode(qmail("dom"));
+    check("can't log in before the code is entered", !!(await pwLogin(qmail("dom"), "Stranger-pass-1")).error && !!(await pwLogin(qmail("dom"), su.password)).error);
+    const wrong = await verify({ ...su, email: qmail("dom"), code: s1Code.replace(/^./, (d) => String((Number(d) + 1) % 10)) });
+    check("wrong code → 400, still no account", wrong.status === 400 && !(await admin.from("profiles").select("id").eq("email", qmail("dom")).maybeSingle()).data, wrong.body);
+    const s1 = await verify({ ...su, email: qmail("dom"), code: s1Code });
     const s1User = s1.body.data?.user_id ? (await admin.auth.admin.getUserById(s1.body.data.user_id)).data.user : null;
     const s1Row = s1User ? (await admin.from("students").select("college_id, branch, batch, roll_no, academics_verified").eq("id", s1User.id).single()).data : null;
     check("signup by college email domain → 201 student at SIE (app_metadata + profile + students row)", s1.status === 201 && s1.body.data.college.code === "SIE"
       && s1User?.app_metadata.role === "student" && s1User.app_metadata.college_id === sieId && s1Row?.college_id === sieId && s1Row.branch === "CSE"
       && s1Row.academics_verified === false, s1.body);
-    const s1Mail = (await admin.from("outbox").select("id").eq("to_email", qmail("dom"))).data ?? [];
-    check("signup sends no confirmation mail and audits student_signup", s1Mail.length === 0
-      && !!(await admin.from("audit_log").select("id").eq("action", "student_signup").eq("entity_id", s1User?.id ?? "").maybeSingle()).data, s1Mail);
-    const s1Login = await createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } })
-      .auth.signInWithPassword({ email: qmail("dom"), password: su.password });
-    check("a new student can log in right away (no email confirmation)", !s1Login.error && !!s1Login.data.session, s1Login.error?.message);
-    const s2 = await anon("/api/auth/signup", { ...su, roll_no: `QT2-${tag}`, email: qmail("code", "placify-test.invalid"), invite_code: "wit-2027" });
-    check("signup with an invite code (any email domain) → WIT", s2.status === 201 && s2.body.data.college.code === "WIT", s2.body);
+    check("signup audits student_signup", !!(await admin.from("audit_log").select("id").eq("action", "student_signup").eq("entity_id", s1User?.id ?? "").maybeSingle()).data);
+    const s1Login = await pwLogin(qmail("dom"), su.password);
+    check("after the code the student can log in, and only with the password from the verified form", !s1Login.error && !!s1Login.data.session
+      && !!(await pwLogin(qmail("dom"), "Stranger-pass-1")).error, s1Login.error?.message);
+    const s2Body = { ...su, roll_no: `QT2-${tag}`, email: qmail("code", "placify-test.invalid"), invite_code: "wit-2027" };
+    const s2Ask = await anon("/api/auth/signup", s2Body);
+    const s2 = await verify({ ...s2Body, code: await freshCode(s2Body.email) });
+    check("signup with an invite code (any email domain) → WIT", s2Ask.status === 202 && s2.status === 201 && s2.body.data.college.code === "WIT", s2.body);
     check("signup can't choose a role (extra key → 400)", (await anon("/api/auth/signup", { ...su, roll_no: `QT3-${tag}`, email: qmail("role"), role: "officer" })).status === 400);
     check("bad invite code → 400; unknown domain without code → 400",
       (await anon("/api/auth/signup", { ...su, email: qmail("bad"), invite_code: "NOPE-1" })).status === 400
       && (await anon("/api/auth/signup", { ...su, email: qmail("x", "placify-test.invalid") })).status === 400);
     check("duplicate email → 409", (await anon("/api/auth/signup", { ...su, roll_no: `QT4-${tag}`, email: qmail("dom") })).status === 409);
     const dupRoll = await anon("/api/auth/signup", { ...su, email: qmail("roll") });
+    let tries = 0;
+    for (let i = 0; i < 12 && tries !== 429; i++) tries = (await verify({ ...su, roll_no: `QT5-${tag}`, email: qmail("guess"), code: "000000" })).status;
+    check("guessing codes is limited per email → 429", tries === 429);
     check("duplicate roll number in the college → 409, no orphan account", dupRoll.status === 409
       && !(await admin.from("profiles").select("id").eq("email", qmail("roll")).maybeSingle()).data, dupRoll.body);
 

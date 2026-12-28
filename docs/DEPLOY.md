@@ -36,7 +36,7 @@ Import the repo (framework: Next.js; build: `npm run build`). Add these **Enviro
 | `DEMO_PASSWORD` | for the demo | The password the seed gives every demo account |
 | `DEMO_FREEZE` | for the demo | `1` = only the scripted demo actions can write; every other write returns **423** (`src/lib/engines/demo-freeze.ts`). `0` or unset = off |
 | `RESEND_API_KEY` + `MAIL_FROM` | no | Real email. Without them mail is only recorded in `outbox`. Mail to demo domains (`.demo`, `.invalid`, `.test`, `example.*`) is never delivered |
-| `SMTP_USER` + `SMTP_PASS` (+ `SMTP_HOST`, `SMTP_PORT`) | no | Used instead of Resend when Resend isn't set |
+| `SMTP_USER` + `SMTP_PASS` (+ `SMTP_HOST`, `SMTP_PORT`) | no | Used instead of Resend when Resend isn't set. **Student sign-up needs one of the two**: it emails a one-time code, and returns 503 in production without a mail provider |
 | `GITHUB_CLIENT_ID` + `GITHUB_CLIENT_SECRET` | no | GitHub OAuth (account linking) |
 | `JUDGE0_URL` + `JUDGE0_KEY` | no | Code runner for the mock coding round. Without them the live site uses Vercel Sandbox, which needs no key (Hobby: 5,000 runs a month, 10 at once) |
 | `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` | no | Live job-demand feed for the market scan. Seeded trends are used without it |
