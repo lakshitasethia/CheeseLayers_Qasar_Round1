@@ -15,86 +15,88 @@ const run = (evidence: EvidenceInput[], existing: ExistingSkill[] = []) => compu
 const get = (rows: ReturnType<typeof run>, slug: string) => rows.find((r) => r.slug === slug);
 const claimed = (slug: string, origin = "resume"): ExistingSkill => ({ slug, state: "claimed", confidence: 0.2, evidence_ids: [], origin, verified_at: null });
 
-describe("verification engine", () => {
-  it("python repo with 10 commits over 5 days → verified", () => {
-    const py = get(run([repo({ Python: 40_000 }, 10, 5)]), "python")!;
-    expect(py.state).toBe("verified");
-    expect(py.confidence).toBe(0.6);
-    expect(py.explanation.summary).toMatch(/verified by GitHub/);
-    expect(py.expires_at).toBe(new Date(Date.parse(daysAgo(10)) + 365 * 86_400_000).toISOString());
+const quiz = (skill: string, score = 80, ago = 10) => ev("quiz", { skill, score }, ago);
+const day = 86_400_000;
+
+describe("only a quiz verifies", () => {
+  it("strong evidence of every other kind leaves a skill claimed, and says to take the quiz", () => {
+    const rows = run([repo({ Python: 40_000 }, 30, 12), ev("leetcode", { owner_verified: true, totalSolved: 120, byTag: { "dynamic-programming": 45 } }),
+      ev("codeforces", { owner_verified: true, rating: 1350, acceptedByTag: { dp: 12 } }), ev("mentor", { skills: ["sql"], mentor: "Prof. Rao" }),
+      ev("badge", { name_match: 0.95 }, 10, "AWS Certified Cloud Practitioner"), ev("mock", { skillScores: { "aptitude-quant": 95 } })]);
+    for (const slug of ["python", "dynamic-programming", "data-structures", "algorithms", "sql", "aws", "aptitude-quant"]) {
+      expect(get(rows, slug), slug).toMatchObject({ state: "claimed", verified_at: null, expires_at: null });
+      expect(get(rows, slug)!.confidence).toBeLessThanOrEqual(0.5);
+    }
+    expect(get(rows, "python")!.explanation.summary).toMatch(/backed by GitHub\. Pass the Python quiz/);
   });
 
-  it("single-dump repo → claimed 0.4 with an integrity note", () => {
+  it("a passed quiz verifies for 12 months from the quiz, not from the evidence", () => {
+    const py = get(run([repo({ Python: 40_000 }, 10, 5), quiz("python", 85, 100)]), "python")!;
+    expect(py).toMatchObject({ state: "verified", confidence: 0.65 });
+    expect(py.expires_at).toBe(new Date(Date.parse(daysAgo(100)) + 365 * day).toISOString());
+    expect(py.explanation.summary).toMatch(/verified by quiz, backed by GitHub/);
+  });
+
+  it("a quiz alone verifies; a failed one doesn't", () => {
+    expect(get(run([quiz("python")]), "python")).toMatchObject({ state: "verified", confidence: 0.6 });
+    expect(get(run([quiz("python", 60)]), "python")!.state).toBe("claimed");
+  });
+
+  it("an old quiz pass expires even when the work is recent; passing again re-verifies", () => {
+    const old = [repo({ Python: 40_000 }, 10, 5), quiz("python", 90, 400)];
+    expect(get(run(old), "python")!.state).toBe("expired");
+    expect(get(run(old), "python")!.explanation.summary).toMatch(/pass the quiz again/);
+    expect(get(run([...old, quiz("python", 75, 1)]), "python")!.state).toBe("verified");
+  });
+
+  it("work older than 12 months comes in expired, and the quiz verifies it", () => {
+    const old = { ...repo({ Python: 40_000 }, 10, 5), observed_at: daysAgo(425) };
+    const py = get(run([old]), "python")!;
+    expect(py.state).toBe("expired");
+    expect(py.explanation.summary).toMatch(/older than 12 months.*pass the quiz/);
+    expect(get(run([old, quiz("python")]), "python")!.state).toBe("verified");
+  });
+
+  it("a quiz pass close to a year old is flagged as expiring soon", () => {
+    expect(get(run([quiz("python", 80, 350)]), "python")).toMatchObject({ state: "verified", expiring_soon: true });
+  });
+});
+
+describe("what backs a claim", () => {
+  it("single-dump repo → integrity note", () => {
     const py = get(run([repo({ Python: 60_000 }, 1, 1)]), "python")!;
-    expect(py.state).toBe("claimed");
-    expect(py.confidence).toBe(0.4);
+    expect(py).toMatchObject({ state: "claimed", confidence: 0.4 });
     expect(py.explanation.integrityNotes[0]).toMatch(/walkthrough or live modification task/);
   });
 
-  it("repo of an unverified GitHub owner never verifies", () => {
-    const py = get(run([repo({ Python: 40_000 }, 10, 5, { owner_verified: false })]), "python")!;
-    expect(py.state).toBe("claimed");
+  it("commit dates that don't match push times → note, and the repo stops backing the claim", () => {
+    const py = get(run([repo({ Python: 60_000 }, 20, 10, { dates: { status: "mismatch", pushDays: 1 } })]), "python")!;
+    expect(py).toMatchObject({ state: "claimed", confidence: 0.4 });
+    expect(py.explanation.integrityNotes[0]).toMatch(/don't match GitHub's push times/);
+    expect(py.explanation.summary).not.toMatch(/backed by/);
   });
 
-  it("resume-only skill stays claimed at 0.2", () => {
-    const rows = run([ev("resume", { skills: ["Python"], skillSlugs: ["python"] })], [claimed("python")]);
-    expect(get(rows, "python")).toMatchObject({ state: "claimed", confidence: 0.2 });
-    expect(rows).toHaveLength(1); // no rows invented from the resume itself
+  it("no push record is said plainly and isn't held against the student; push days cap commit days", () => {
+    const un = get(run([repo({ Python: 60_000 }, 20, 10, { dates: { status: "unconfirmed", pushDays: 0 } })]), "python")!;
+    expect(un.explanation.summary).toMatch(/backed by GitHub/);
+    expect(un.explanation.reasons[0]).toMatch(/no push record/);
+    expect(un.explanation.integrityNotes).toEqual([]);
+    expect(get(run([repo({ Python: 60_000 }, 20, 10, { dates: { status: "ok", pushDays: 4 } })]), "python")!.explanation.reasons[0]).toMatch(/over 4 days/);
   });
 
-  it("14-month-old evidence → expired", () => {
-    const py = get(run([repo({ Python: 40_000 }, 10, 5)].map((e) => ({ ...e, observed_at: daysAgo(425) }))), "python")!;
-    expect(py.state).toBe("expired");
-    expect(py.explanation.summary).toMatch(/older than 12 months/);
-  });
-
-  it("LeetCode 45 DP problems → dynamic-programming verified 0.85", () => {
-    const dp = get(run([ev("leetcode", { owner_verified: true, totalSolved: 120, byTag: { "dynamic-programming": 45 } })]), "dynamic-programming")!;
-    expect(dp).toMatchObject({ state: "verified", confidence: 0.85 });
-  });
-
-  it("LeetCode 100+ solved verifies the DSA umbrella skills", () => {
-    const rows = run([ev("leetcode", { owner_verified: true, totalSolved: 120, byTag: {} })]);
-    expect(get(rows, "data-structures")).toMatchObject({ state: "verified", confidence: 0.8 });
-    expect(get(rows, "algorithms")?.state).toBe("verified");
-  });
-
-  it("LeetCode with unverified owner → not verified", () => {
-    const rows = run([ev("leetcode", { owner_verified: false, totalSolved: 300, byTag: { "dynamic-programming": 80 } })]);
+  it("unverified owners, low name matches, resumes and pending uploads don't back anything", () => {
+    const rows = run([repo({ Python: 40_000 }, 10, 5, { owner_verified: false }), ev("cert", { name_match: 0.4, valid: true }, 10, "Docker Essentials"),
+      ev("leetcode", { owner_verified: false, totalSolved: 300, byTag: { "dynamic-programming": 80 } }), { ...ev("mentor", { skills: ["sql"] }), status: "pending_attestation" },
+      ev("resume", { skills: ["Java"], skillSlugs: ["java"] })], [claimed("java")]);
+    expect(get(rows, "python")!.explanation.summary).toMatch(/only weak evidence/);
+    expect(get(rows, "docker")!.explanation.summary).toMatch(/only weak evidence/);
+    expect(get(rows, "java")).toMatchObject({ state: "claimed", confidence: 0.2 });
     expect(get(rows, "dynamic-programming")).toBeUndefined();
-  });
-
-  it("two independent source types add a confidence bonus", () => {
-    const rows = run([repo({ Python: 40_000 }, 10, 5), ev("quiz", { skill: "python", score: 85 })]);
-    expect(get(rows, "python")).toMatchObject({ state: "verified", confidence: 0.65 });
-  });
-
-  it("extra qualifying repos and high coherence raise repo confidence, capped at 0.9", () => {
-    const rows = run([repo({ Python: 40_000 }, 30, 12), repo({ Python: 40_000 }, 30, 12), repo({ Python: 40_000 }, 30, 12)]);
-    expect(get(rows, "python")!.confidence).toBe(0.9);
-  });
-
-  it("Codeforces rating ≥ 1200 verifies DSA umbrella skills", () => {
-    const rows = run([ev("codeforces", { owner_verified: true, rating: 1350, acceptedByTag: { dp: 12 } })]);
-    expect(get(rows, "algorithms")).toMatchObject({ state: "verified", confidence: 0.8 });
-    expect(get(rows, "dynamic-programming")?.state).toBe("verified");
-  });
-
-  it("mentor attestation and badge with name match verify at 0.7; low name match doesn't", () => {
-    const rows = run([ev("mentor", { skills: ["sql"], mentor: "Prof. Rao" }), ev("badge", { name_match: 0.95 }, 10, "AWS Certified Cloud Practitioner"),
-      ev("cert", { name_match: 0.4, valid: true }, 10, "Docker Essentials")]);
-    expect(get(rows, "sql")).toMatchObject({ state: "verified", confidence: 0.7 });
-    expect(get(rows, "aws")).toMatchObject({ state: "verified", confidence: 0.7 });
-    expect(get(rows, "docker")?.state).toBe("claimed");
-  });
-
-  it("expiring within 30 days is flagged", () => {
-    const py = get(run([{ ...repo({ Python: 40_000 }, 10, 5), observed_at: daysAgo(350) }]), "python")!;
-    expect(py).toMatchObject({ state: "verified", expiring_soon: true });
-  });
-
-  it("pending uploads never verify", () => {
-    const rows = run([{ ...ev("mentor", { skills: ["sql"] }), status: "pending_attestation" }]);
     expect(get(rows, "sql")).toBeUndefined();
+  });
+
+  it("extra repos raise a verified skill's confidence, capped at 0.95 with the quiz", () => {
+    const r = () => repo({ Python: 40_000 }, 30, 12);
+    expect(get(run([r(), r(), r(), quiz("python")]), "python")!.confidence).toBe(0.95);
   });
 });

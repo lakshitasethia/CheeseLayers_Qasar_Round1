@@ -17,7 +17,7 @@ export const POST = withHandler(async (req: Request) => {
   await restoreSkills(ctx.userId, slugs); // adding a skill by hand undoes an earlier removal
   const added = await addClaimedSkills(ctx.userId, ctx.collegeId, [...new Set(slugs)], "self");
   await auditUser(ctx, "skills_claimed", "students", ctx.userId, { added });
-  // Fills in explanations (and verifies at once if evidence already proves a newly claimed skill).
+  // Fills in explanations (a newly claimed skill verifies at once only if its quiz was already passed).
   const skills = added.length ? await recomputeStudentSkills(ctx.userId, { actorId: ctx.userId }) : null;
   return ok({ added, alreadyPresent: slugs.filter((s) => !added.includes(s)), skills });
 });

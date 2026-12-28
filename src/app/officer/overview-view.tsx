@@ -118,7 +118,7 @@ export default function OverviewView() {
                     <dd>{n(o.counts.currentStudents)}</dd>
                   </div>
                   <div>
-                    <dt>Skills verified by evidence</dt>
+                    <dt>Skills verified by quiz</dt>
                     <dd>{n(o.counts.verifiedSkills)}</dd>
                   </div>
                   <div>

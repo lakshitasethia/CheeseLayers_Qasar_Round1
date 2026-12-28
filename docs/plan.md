@@ -166,6 +166,12 @@ External: GitHub API · LeetCode GraphQL · Codeforces API · Credly · Gemini �
 ## 6. Key logic specs
 
 ### 6.1 Verification engine
+
+> **Changed 28 Dec 2026, replaces the rules below where they differ:** only a passed skill quiz (≥ 70%) verifies a skill, for 12 months. Repos, coding
+> profiles, certificates, mentor sign-offs and mock drives back a claim but never verify it. An old quiz pass, or evidence older than 12 months with no quiz,
+> is Expired until the quiz is passed. Commit dates are checked against GitHub's push times (a mismatch flags the repo; no record means "unconfirmed", never
+> "fake"), and in a team repo only the files the student changed count. Code: `src/lib/engines/verification.ts`, `src/lib/engines/repo-checks.ts`.
+
 | Evidence | Rule | Confidence |
 |---|---|---|
 | GitHub (non-fork) | Language bytes ≥ threshold or dependency file contains framework (e.g. `react` in package.json) **and** ≥ 5 commits by student touching it | 0.6–0.9 by volume/recency |

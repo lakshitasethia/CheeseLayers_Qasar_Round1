@@ -46,6 +46,7 @@ describe("learning path", () => {
     const docker = tasks.filter((t) => t.skill === "docker");
     expect(docker.map((t) => t.kind)).toContain("study");
     expect(docker.find((t) => t.kind === "project")?.brief?.detect.files).toEqual(["Dockerfile"]);
+    expect(docker[docker.length - 1].kind).toBe("quiz"); // the project builds evidence; the quiz verifies
     expect(tasks[tasks.length - 1].kind).toBe("retest");
     const g = toGraph(nodes, tasks);
     expect(g.nodes.filter((x) => x.type === "skill").length).toBe(nodes.length);

@@ -226,8 +226,8 @@ function completeMock(m: Mock) {
   let changed = 0;
   for (const [slug, pct] of Object.entries(skillScores)) {
     const k = st().skills.find((x) => x.slug === slug);
-    if (pct >= 70 && k && k.state !== "verified") {
-      setSkill(slug, "verified", `mock drive score ${pct}%`, { id: evId, type: "mock", title: `Mock Drive (${m.role}): ${total}/${max}`, url: null, observed_at: now(), contribution: `${slug} ${pct}%` });
+    if (pct >= 70 && k?.state === "claimed") {
+      setSkill(slug, "claimed", `Mock drive score ${pct}%. Pass the quiz to verify it.`, { id: evId, type: "mock", title: `Mock Drive (${m.role}): ${total}/${max}`, url: null, observed_at: now(), contribution: `${slug} ${pct}%` });
       changed++;
     }
   }

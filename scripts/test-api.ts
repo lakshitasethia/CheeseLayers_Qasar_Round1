@@ -363,7 +363,7 @@ async function main() {
     check("mentor evidence row links the upload", mentor?.type === "mentor" && mentor.meta.attests === evId && mentor.meta.skills.includes("sql"), mentor);
     check("second decision → 409", (await api("officer@sie.demo", "POST", `/api/officer/attestations/${evId}`, { decision: "reject" })).status === 409);
     const sqlAfter = await api(TESTER, "GET", "/api/students/me/skills/sql");
-    check("attested SQL is verified via mentor evidence", sqlAfter.status === 200 && sqlAfter.body.data.state === "verified"
+    check("attested SQL is claimed, backed by the mentor (only a quiz verifies)", sqlAfter.status === 200 && sqlAfter.body.data.state === "claimed"
       && /mentor/.test(sqlAfter.body.data.explanation.summary), sqlAfter.body);
 
     // ── Phase 6: verification engine end-to-end on the tester (GitHub ownership simulated as linked)
@@ -376,8 +376,8 @@ async function main() {
       const mine = await api(TESTER, "GET", "/api/students/me/skills");
       const all = (mine.body.data?.groups ?? []).flatMap((g: { skills: unknown[] }) => g.skills) as { slug: string; state: string; explanation: { summary: string } }[];
       const py = all.find((k) => k.slug === "python");
-      check("tester: Python verified with a plain-English summary", py?.state === "verified" && py.explanation.summary.length > 10, py ?? mine.body);
-      check("skills grouped by category with counts", mine.body.data?.counts?.verified > 0 && mine.body.data.groups.every((g: { category: string }) => !!g.category));
+      check("tester: Python from GitHub isn't verified without a quiz; plain-English summary", !!py && py.state !== "verified" && py.explanation.summary.length > 10, py ?? mine.body);
+      check("skills grouped by category with counts", mine.body.data?.counts?.claimed > 0 && mine.body.data.groups.every((g: { category: string }) => !!g.category));
       const pyOne = await api(TESTER, "GET", "/api/students/me/skills/python");
       check("skill detail has history + evidence links", pyOne.status === 200 && pyOne.body.data.history.length > 0
         && pyOne.body.data.explanation.evidence.some((e: { url: string }) => e.url?.startsWith("https://github.com/")), pyOne.body);
@@ -672,9 +672,9 @@ async function main() {
     const noDocker = await api(TESTER, "POST", `/api/students/me/path/tasks/${dockerTask}/complete`, { repo_url: "https://github.com/apiteststudent36/no-docker" });
     check("project repo without a Dockerfile → 422 'No Dockerfile found'", noDocker.status === 422 && noDocker.body.error?.message === "No Dockerfile found", noDocker.body);
     const withDocker = await api(TESTER, "POST", `/api/students/me/path/tasks/${dockerTask}/complete`, { repo_url: "https://github.com/apiteststudent36/docker-demo" });
-    check("project repo with a Dockerfile (fixture) → task done, new evidence, Docker node verified", withDocker.status === 200 && withDocker.body.data.task.status === "done"
-      && !!withDocker.body.data.evidenceId && withDocker.body.data.node?.status === "verified", withDocker.body);
-    check("Docker now verified via the repo", (await api(TESTER, "GET", "/api/students/me/skills/docker")).body.data?.state === "verified");
+    check("project repo with a Dockerfile (fixture) → task done, new evidence, Docker node waits for the quiz", withDocker.status === 200 && withDocker.body.data.task.status === "done"
+      && !!withDocker.body.data.evidenceId && withDocker.body.data.node?.status !== "verified", withDocker.body);
+    check("Docker claimed, backed by the repo", (await api(TESTER, "GET", "/api/students/me/skills/docker")).body.data?.state === "claimed");
     check("completing it twice → 409", (await api(TESTER, "POST", `/api/students/me/path/tasks/${dockerTask}/complete`, { repo_url: "https://github.com/apiteststudent36/docker-demo" })).status === 409);
     const pSum = await api("officer@sie.demo", "GET", "/api/officer/paths/summary?batch=2027");
     check("officer path summary: distribution + stuck skills", pSum.status === 200 && pSum.body.data.withPath > 0 && pSum.body.data.stuckSkills.length > 0, pSum.body);
@@ -1312,7 +1312,7 @@ async function main() {
     const mockEv = (await admin.from("evidence").select("id, meta").eq("student_id", testerId).eq("type", "mock").order("created_at", { ascending: false })).data ?? [];
     check("mock evidence created with skillScores", mockEv.length === evBefore + 1 && mockEv[0].meta.skillScores["aptitude-quant"] === 100, mockEv[0]);
     const quantSkill = await api(TESTER, "GET", "/api/students/me/skills/aptitude-quant");
-    check("mock ≥ 70% verifies the skill (Phase 6 rule)", quantSkill.body.data?.state === "verified" && /Mock drive/i.test(JSON.stringify(quantSkill.body.data.explanation)), quantSkill.body.data);
+    check("mock ≥ 70% backs the skill but doesn't verify it", quantSkill.body.data?.state === "claimed" && /Mock drive/i.test(JSON.stringify(quantSkill.body.data.explanation)), quantSkill.body.data);
     check("complete twice → 409", (await api(TESTER, "POST", `/api/students/me/mock/${mid}/complete`)).status === 409);
     const mockHist = await api(TESTER, "GET", "/api/students/me/mock");
     check("mock history lists the completed attempt", mockHist.body.data?.some((h: { id: string; status: string }) => h.id === mid && h.status === "completed"));

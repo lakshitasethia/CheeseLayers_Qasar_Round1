@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { AppError } from "@/lib/api";
 import { audit } from "@/lib/audit";
-import { fetchRepo } from "@/lib/connectors/github";
+import { fetchRepo, repoEvidence } from "@/lib/connectors/github";
 import { buildTasks, checkBrief, currentPath, rankSkills, toGraph, type Graph, type TaskKind } from "@/lib/engines/learning-path";
 import { requirementFromRole } from "@/lib/engines/matching";
 import { marketTrends } from "@/lib/placement";
@@ -127,7 +127,7 @@ export async function completeTask(studentId: string, taskId: string, repoUrl?: 
   let note: string;
 
   if (task.kind === "study" || task.kind === "practice") {
-    note = "Marked done. Study and practice tasks don't verify a skill on their own; finish the project or quiz task for that.";
+    note = "Marked done. Study and practice tasks don't verify a skill on their own; pass the skill's quiz for that.";
   } else if (task.kind === "project") {
     if (!repoUrl) throw new AppError(400, "repo_url is required for a project task");
     ({ evidenceId, note } = await checkProject(studentId, path.college_id, slug!, repoUrl));
@@ -136,7 +136,7 @@ export async function completeTask(studentId: string, taskId: string, repoUrl?: 
     const pass = (quiz ?? []).find((e) => Number((e.meta as { skillScores?: Record<string, number> })?.skillScores?.[slug!] ?? 0) >= 70);
     if (!pass) throw new AppError(422, `No passing ${slug} quiz yet: take it via POST /api/students/me/quiz/start { skill: "${slug}" } and score ≥ 70%`);
     evidenceId = pass.id as string;
-    note = "Quiz passed; the skill is re-verified from it.";
+    note = "Quiz passed; the skill is verified.";
   } else {
     const { data: mock } = await db().from("mock_attempts").select("id").eq("student_id", studentId).eq("status", "completed")
       .gt("completed_at", path.created_at).limit(1).maybeSingle();
@@ -172,17 +172,15 @@ async function checkProject(studentId: string, collegeId: string, slug: string, 
   const check = checkBrief(brief.detect, repo);
   if (!check.ok) throw new AppError(422, check.missing.join("; "), { acceptance: brief.acceptance, missing: check.missing });
 
-  const { data: ev, error } = await db().from("evidence").upsert({ college_id: collegeId, student_id: studentId, source_id: src.id, type: "repo", title: repo.name, url: repo.url,
-    observed_at: repo.commits.last ?? repo.pushedAt, meta: { languages: repo.languages, files: repo.files, deps: repo.deps, commits: repo.commits, coherence: repo.coherence,
-      owner_verified: true, description: repo.description, stars: repo.stars, pushedAt: repo.pushedAt, sizeKb: repo.sizeKb, fetchedFrom: repo.source, pathBrief: slug } },
+  const evidence = repoEvidence(repo, true, repo.source);
+  const { data: ev, error } = await db().from("evidence").upsert({ college_id: collegeId, student_id: studentId, source_id: src.id, ...evidence, meta: { ...evidence.meta, pathBrief: slug } },
     { onConflict: "student_id,url" }).select("id").single();
   if (error) throw new Error(`evidence upsert: ${error.message}`);
   await restoreSkills(studentId, [slug]);
   await onEvidenceChanged(studentId, `learning path project: ${slug}`);
   const { data: skill } = await db().from("student_skills").select("state, explanation, skills!inner(slug)").eq("student_id", studentId).eq("skills.slug", slug).maybeSingle();
-  const verified = skill?.state === "verified";
-  return { evidenceId: ev.id as string, note: verified ? `${brief.title} accepted: ${slug} is verified.`
-    : `${brief.title} accepted as evidence, but ${slug} isn't verified yet: ${(skill?.explanation as { summary?: string } | null)?.summary ?? "needs more commit history"}` };
+  const summary = (skill?.explanation as { summary?: string } | null)?.summary ?? "";
+  return { evidenceId: ev.id as string, note: `${brief.title} accepted as evidence. ${summary}`.trim() };
 }
 
 /** Officer view: completion distribution (quartiles) + skills most often left unfinished, over each student's path for their target role. */

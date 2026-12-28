@@ -88,17 +88,17 @@ export default function Overview() {
           <ul className={s.legend}>
             <li>
               <span className={`${s.key} ${s.splitVerified}`} />
-              Verified <span className={s.legendHint}>backed by evidence</span>
+              Verified <span className={s.legendHint}>quiz passed</span>
               <strong>{counts.verified}</strong>
             </li>
             <li>
               <span className={`${s.key} ${s.splitClaimed}`} />
-              Claimed <span className={s.legendHint}>needs proof</span>
+              Claimed <span className={s.legendHint}>quiz not passed yet</span>
               <strong>{counts.claimed}</strong>
             </li>
             <li>
               <span className={`${s.key} ${s.splitExpired}`} />
-              Expired <span className={s.legendHint}>proof is too old</span>
+              Expired <span className={s.legendHint}>take the quiz again</span>
               <strong>{counts.expired}</strong>
             </li>
           </ul>
@@ -121,7 +121,7 @@ export default function Overview() {
             <p key={k.slug} className={s.warn}>
               <Alert size={18} />
               <span>
-                Your {k.name} proof expires on {fmtDate(k.expires_at)}. Push new work or pass the quiz to keep it verified.
+                Your {k.name} proof expires on {fmtDate(k.expires_at)}. Pass the quiz again to keep it verified.
               </span>
             </p>
           ))}
@@ -268,7 +268,7 @@ export default function Overview() {
             </Link>
           </div>
           {sources.length === 0 ? (
-            <p className={s.muted}>Nothing connected yet. Link GitHub, LeetCode or Codeforces so your work can verify your skills.</p>
+            <p className={s.muted}>Nothing connected yet. Link GitHub, LeetCode or Codeforces so your work can back your skills.</p>
           ) : (
             <ul className={s.sourceList}>
               {sources.map((src) => {

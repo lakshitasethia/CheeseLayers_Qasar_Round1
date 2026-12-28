@@ -65,7 +65,7 @@ export function rankSkills(input: {
   return ordered;
 }
 
-/** Tasks per node: study (resource), practice (link), project (brief) or quiz; then one final mock retake. */
+/** Tasks per node: study (resource), practice (link), project (brief, builds evidence), then the quiz that verifies it; one final mock retake. */
 export function buildTasks(nodes: SkillNode[], newId: () => string): TaskSpec[] {
   const { resources, briefs } = getStaticData();
   const tasks: TaskSpec[] = [];
@@ -78,7 +78,7 @@ export function buildTasks(nodes: SkillNode[], newId: () => string): TaskSpec[] 
     if (practice) push({ skill: n.slug, kind: "practice", title: `Practise ${n.name}: ${practice.title}`, resource_url: practice.url });
     const brief = briefs[n.slug];
     if (brief) push({ skill: n.slug, kind: "project", title: `Project: ${brief.title}`, resource_url: null, brief });
-    else push({ skill: n.slug, kind: "quiz", title: `Pass the ${n.name} quiz (≥ 70%)`, resource_url: null });
+    push({ skill: n.slug, kind: "quiz", title: `Pass the ${n.name} quiz (≥ 70%)`, resource_url: null });
   }
   push({ skill: null, kind: "retest", title: "Retake the Mock Drive", resource_url: null });
   return tasks;

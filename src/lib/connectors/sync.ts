@@ -9,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchCodeforces } from "./codeforces";
 import { fetchCourseraCert, fetchCredlyBadge, fetchCredlyUser, type Badge, type Cert } from "./credentials";
 import type { LinkedinImport, ResumeImport } from "./documents";
-import { fetchGithub } from "./github";
+import { fetchGithub, repoEvidence } from "./github";
 import { ConnectorError } from "./http";
 import { fetchLeetcode } from "./leetcode";
 
@@ -90,11 +90,7 @@ export async function syncSource(studentId: string, type: SourceType, actor: Act
     const r = await fetchGithub(s.handle!);
     fetchedFrom = r.source;
     warnings.push(...r.warnings);
-    for (const repo of r.repos) {
-      rows.push({ ...base(s), type: "repo", title: repo.name, url: repo.url, observed_at: repo.commits.last ?? repo.pushedAt,
-        meta: { languages: repo.languages, files: repo.files, deps: repo.deps, commits: repo.commits, coherence: repo.coherence,
-          owner_verified: s.owner_verified, description: repo.description, stars: repo.stars, pushedAt: repo.pushedAt, sizeKb: repo.sizeKb, fetchedFrom } });
-    }
+    for (const repo of r.repos) rows.push({ ...base(s), ...repoEvidence(repo, s.owner_verified, r.source) });
     if (!r.warnings.length) {
       // Repos deleted / made private / turned into forks since the last sync no longer count.
       const keep = new Set(rows.map((x) => x.url));

@@ -1,5 +1,5 @@
 "use client";
-// Uploaded certificates waiting for a mentor's check. Accepting attests the ticked skills, which can verify them.
+// Uploaded certificates waiting for a mentor's check. Accepting attests the ticked skills, which backs them; the student's quiz verifies them.
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { api, errorText, useApi } from "@/components/api-client";

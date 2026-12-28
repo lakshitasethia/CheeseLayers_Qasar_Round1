@@ -16,7 +16,7 @@ const NAV = [
 ];
 
 const PILLARS = [
-  { icon: BadgeCheck, title: "Verified, not claimed", text: "A skill shows as Verified only when linked evidence backs it." },
+  { icon: BadgeCheck, title: "Verified, not claimed", text: "A skill shows as Verified only after the student passes its quiz." },
   { icon: Scale, title: "Rules with reasons", text: "Every eligibility decision names the rule version and the failed check." },
   { icon: UserCheck, title: "People decide", text: "Agents propose. A T&P officer approves anything that affects a student." },
   { icon: Building, title: "One college, one vault", text: "Each college's data stays separate, enforced in the database." },

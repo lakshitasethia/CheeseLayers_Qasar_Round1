@@ -200,6 +200,13 @@ function addSkill(s: Student, slug: string, state: "claimed" | "verified" | "exp
     // created/verified when the evidence was ingested; an expired skill was last updated when it expired.
     Object.assign(row, { confidence: conf, evidence_ids: [ev.id], origin, verified_at: ev.observed_at, expires_at: expires,
       created_at: ev.created_at, updated_at: state === "expired" ? expires : ev.created_at });
+    // Only a quiz verifies, so evidence of any other kind comes with a quiz passed the same day. No RNG draws: later data is unchanged.
+    if (ev.type !== "quiz") {
+      const quizId = randomUUID();
+      add("evidence", { id: quizId, college_id: s.college.id, student_id: s.id, source_id: null, type: "quiz", title: `Placify quiz: ${skillName.get(slug) ?? slug} — 80%`,
+        url: null, observed_at: ev.observed_at, meta: { skill: slug, score: 80 }, created_at: ev.created_at });
+      (row.evidence_ids as string[]).push(quizId);
+    }
     add("skill_state_history", { id: uuid(), college_id: s.college.id, student_id: s.id, skill_id: row.skill_id, from_state: "claimed", to_state: "verified",
       reason: `evidence: ${ev.type}`, evidence_id: ev.id, created_at: ev.created_at });
     if (state === "expired") {

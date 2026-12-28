@@ -21,7 +21,7 @@ export const POST = withHandler(async (req: Request) => {
     const names = items.map((i) => i.skill);
     await notify([studentId], {
       title: names.length === 1 ? `${names[0]} expires soon` : `${names.length} skills expire soon`,
-      body: `Proof for ${names.join(", ")} expires within 30 days. Add fresh evidence (a recent repo, quiz or mock) to keep ${names.length === 1 ? "it" : "them"} verified.`,
+      body: `Proof for ${names.join(", ")} expires within 30 days. Pass ${names.length === 1 ? "its quiz" : "their quizzes"} again to stay verified.`,
       link: "/profile/skills",
     });
   }

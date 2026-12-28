@@ -70,7 +70,7 @@ export default function SkillsView() {
     <>
       <PageHeader
         title="Skill profile"
-        lede="Every skill shows what backs it. Nothing is marked Verified without evidence, and proof older than 12 months expires."
+        lede="Every skill starts as Claimed. Pass its quiz to turn it Verified for 12 months; after that it expires until you pass again."
         actions={
           <button type="button" className={`${ui.btn} ${ui.ghost}`} onClick={() => addDialog.current?.showModal()}>
             <Plus size={16} /> Add a skill
@@ -101,7 +101,7 @@ export default function SkillsView() {
               {data.counts.expiringSoon > 0 && (
                 <p className={`${ui.info} ${s.soonNote}`}>
                   {data.counts.expiringSoon === 1 ? "One verified skill expires" : `${data.counts.expiringSoon} verified skills expire`} within 30
-                  days. Push new work or pass the skill quiz to keep them.
+                  days. Pass the skill quiz again to keep them.
                 </p>
               )}
               {groups?.length === 0 && <p className={s.empty}>No skills in this state.</p>}
@@ -132,7 +132,7 @@ export default function SkillsView() {
                             ) : k.state === "expired" ? (
                               `Expired ${fmtDate(k.expires_at)}`
                             ) : (
-                              "Needs proof"
+                              "Take the quiz"
                             )}
                           </span>
                         </button>
@@ -252,7 +252,7 @@ export default function SkillsView() {
               </div>
             )}
             {drawerMsg && <Notice kind="alert">{drawerMsg}</Notice>}
-            <p className={s.drawerHint}>A quiz score of 70% or more counts as evidence. So do repositories you own and mentor sign-offs.</p>
+            <p className={s.drawerHint}>Score 70% or more to verify this skill. Repositories, certificates and mentor sign-offs back it up, but only the quiz verifies it.</p>
 
             {detail && detail.history.length > 0 && (
               <>
@@ -317,7 +317,7 @@ function AddSkill({ dialog, have, onAdded }: { dialog: React.RefObject<HTMLDialo
         <h2 id="add-title" className={ui.modalTitle}>
           Add skills
         </h2>
-        <p className={ui.hint}>They start as Claimed. One turns Verified when something you link proves it.</p>
+        <p className={ui.hint}>They start as Claimed. Each one turns Verified when you pass its quiz.</p>
         {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
         <div className={ui.field}>
           <label className={ui.label} htmlFor="skill-search">

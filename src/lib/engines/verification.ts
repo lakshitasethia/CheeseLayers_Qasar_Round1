@@ -1,6 +1,9 @@
 // Verification engine (plan §6.1): evidence → per-skill Claimed / Verified / Expired with readable reasons.
+// Only a passed skill quiz (≥ 70%) verifies, for 12 months. Everything else (repos, coding profiles, certificates, mentors, mock
+// drives) backs a claim: it brings the skill onto the profile and raises confidence. Work older than 12 months, or an old quiz
+// pass, makes the skill Expired until the quiz is passed (again).
 // Pure: evidence + existing rows + taxonomy + now in, computed rows out. No AI-code detection, ever:
-// thin commit history is flagged for a walkthrough instead. Resume/LinkedIn/self claims never verify.
+// thin commit history is flagged for a walkthrough instead.
 import type { Skill } from "@/lib/static-data";
 import { fileMatches, normalizeSkill, skillsInText } from "./taxonomy";
 
@@ -27,6 +30,7 @@ type Signal = {
 
 const DAY = 86_400_000;
 const VALIDITY_MS = 365 * DAY; // 12 months
+const CLAIMED_MAX = 0.5; // however good the evidence, an unquizzed skill stays below a verified one
 const UMBRELLA = new Set(["data-structures", "algorithms"]);
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const SOURCE_LABEL: Record<string, string> = { repo: "GitHub", leetcode: "LeetCode", codeforces: "Codeforces", badge: "Credly badge", cert: "certificate",
@@ -88,17 +92,24 @@ function signalsFor(ev: EvidenceInput, skills: Skill[], now: number): Map<string
     case "repo": {
       const c = rec(meta.coherence);
       const commits = num(c.commitCount);
-      const days = num(c.distinctDays);
+      const dates = rec(meta.dates); // commit dates vs GitHub's push times
+      // Push days can't be faked, so they cap the days claimed by commit dates.
+      const days = dates.status === "ok" ? Math.min(num(c.distinctDays), num(dates.pushDays)) : num(c.distinctDays);
       const coherent = commits >= 3 && days >= 2;
+      const part = meta.team === true ? "your part has " : "";
       for (const skill of skills) {
-        const why = repoDetects(skill, meta);
-        if (!why) continue;
+        const found = repoDetects(skill, meta);
+        if (!found) continue;
+        const why = part + found;
         const name = ev.title ?? "repo";
         if (!ownerVerified) {
           add(skill.slug, { conf: 0.2, qualifying: false, contribution: `${name}: ${why}, but GitHub ownership isn't verified yet (link your GitHub account)` });
+        } else if (dates.status === "mismatch") {
+          add(skill.slug, { conf: 0.4, qualifying: false, contribution: `${name}: ${why}, but the commit dates don't match when it was pushed to GitHub`,
+            integrity: `${name}: commit dates don't match GitHub's push times. This can be honest (working offline, moving a project), so it isn't held against you; the quiz settles it` });
         } else if (coherent) {
           add(skill.slug, { conf: 0.6 + (num(c.coherenceScore) > 0.7 ? 0.1 : 0), qualifying: true,
-            contribution: `${name}: ${why}; ${commits} of your commits over ${days} days` });
+            contribution: `${name}: ${why}; ${commits} of your commits over ${days} days${dates.status === "unconfirmed" ? " (GitHub has no push record to confirm the dates)" : ""}` });
         } else if (c.singleDumpRisk === true) {
           add(skill.slug, { conf: 0.4, qualifying: false, contribution: `${name}: ${why}, but only ${commits} commit(s)`,
             integrity: `${name}: repo has too little commit history — needs a walkthrough or live modification task` });
@@ -199,7 +210,9 @@ export function computeSkills(input: { evidence: EvidenceInput[]; existing: Exis
     const signals = (bySkill.get(slug) ?? []).sort((a, b) => b.conf - a.conf || b.observedAt.localeCompare(a.observedAt));
     const prev = existing.get(slug);
     const qualifying = signals.filter((s) => s.qualifying);
-    const fresh = qualifying.filter((s) => Date.parse(s.observedAt) + VALIDITY_MS > now);
+    const isFresh = (s: Signal) => Date.parse(s.observedAt) + VALIDITY_MS > now;
+    const fresh = qualifying.filter(isFresh);
+    const quizzes = qualifying.filter((s) => s.kind === "quiz");
     const integrityNotes = signals.flatMap((s) => (s.integrity ? [s.integrity] : []));
     const skillName = name.get(slug) ?? slug;
 
@@ -207,11 +220,15 @@ export function computeSkills(input: { evidence: EvidenceInput[]; existing: Exis
     let confidence: number;
     let used: Signal[];
     let expiresAt: string | null = null;
-    if (qualifying.length) {
+    // What decides the date: the quiz if there is one, else the work behind the claim.
+    const newest = Math.max(...(quizzes.length ? quizzes : qualifying).map((s) => Date.parse(s.observedAt)));
+    if (quizzes.some(isFresh)) state = "verified";
+    else if (quizzes.length || (qualifying.length && !fresh.length)) state = "expired";
+    else state = "claimed";
+    if (state !== "claimed") {
       used = fresh.length ? fresh : qualifying;
-      const newest = Math.max(...qualifying.map((s) => Date.parse(s.observedAt)));
+      if (!used.some((s) => s.kind === "quiz")) used = [...used, ...quizzes.slice(0, 1)]; // keep the old pass visible
       expiresAt = new Date(newest + VALIDITY_MS).toISOString();
-      state = fresh.length ? "verified" : "expired";
       // max of the signals + 0.1 per extra qualifying repo (cap 0.9) + 0.05 per extra independent source type (cap 0.98)
       const repos = used.filter((s) => s.kind === "repo");
       const repoConf = repos.length ? Math.min(0.9, Math.max(...repos.map((s) => s.conf)) + 0.1 * (repos.length - 1)) : 0;
@@ -219,22 +236,23 @@ export function computeSkills(input: { evidence: EvidenceInput[]; existing: Exis
       confidence = Math.min(0.98, Math.max(repoConf, ...used.map((s) => s.conf)) + 0.05 * (kinds.size - 1));
     } else {
       used = signals.slice(0, 3);
-      state = "claimed";
-      confidence = signals.length ? Math.max(0.2, ...signals.map((s) => s.conf)) : 0.2;
+      confidence = Math.min(CLAIMED_MAX, Math.max(0.2, ...signals.map((s) => s.conf)));
     }
     confidence = round2(confidence);
 
-    const sources = [...new Set(used.filter((s) => s.qualifying).map((s) => SOURCE_LABEL[s.kind] ?? s.kind))];
+    const backing = [...new Set(used.filter((s) => s.qualifying && s.kind !== "quiz").map((s) => SOURCE_LABEL[s.kind] ?? s.kind))].join(" and ");
     let summary: string;
-    if (state === "verified") summary = `${skillName} is verified by ${sources.join(" and ")} evidence, valid until ${fmtDate(expiresAt!)}.`;
-    else if (state === "expired") summary = `${skillName} proof is older than 12 months (it expired ${fmtDate(expiresAt!)}); add fresh evidence to re-verify.`;
-    else if (integrityNotes.length) summary = `${skillName} is claimed: the repo evidence needs a walkthrough or live modification task before it can count.`;
-    else if (signals.length) summary = `${skillName} is claimed: there is related evidence, but it doesn't meet the bar for proof yet.`;
-    else summary = `${skillName} is self-reported (${prev?.origin ?? "claimed"}) and not verified; add proof such as a repo, a coding profile, a quiz or a mentor sign-off.`;
+    if (state === "verified") summary = `${skillName} is verified by quiz${backing ? `, backed by ${backing}` : ""}, valid until ${fmtDate(expiresAt!)}.`;
+    else if (state === "expired" && quizzes.length) summary = `The ${skillName} quiz pass is older than 12 months (it expired ${fmtDate(expiresAt!)}); pass the quiz again to re-verify.`;
+    else if (state === "expired") summary = `The ${skillName} evidence is older than 12 months (it expired ${fmtDate(expiresAt!)}); pass the quiz to verify it.`;
+    else if (backing) summary = `${skillName} is claimed, backed by ${backing}. Pass the ${skillName} quiz to verify it.`;
+    else if (integrityNotes.length) summary = `${skillName} is claimed: its repo evidence needs a closer look. Pass the ${skillName} quiz to verify it.`;
+    else if (signals.length) summary = `${skillName} is claimed, with only weak evidence so far. Pass the ${skillName} quiz to verify it.`;
+    else summary = `${skillName} is self-reported (${prev?.origin ?? "claimed"}). Pass the ${skillName} quiz to verify it.`;
 
     const verifiedAt = state === "verified" ? new Date(prev?.state === "verified" && prev.verified_at ? prev.verified_at : now).toISOString() : null;
     const reasons = (state === "claimed" ? signals : used).map((s) => s.contribution);
-    if (state === "claimed" && !signals.length) reasons.push("Resume, LinkedIn and self-claims never verify a skill on their own.");
+    if (state === "claimed" && !signals.length) reasons.push("Only a passed quiz verifies a skill.");
     out.push({
       slug, state, confidence,
       evidence_ids: [...new Set(used.map((s) => s.ev.id))],

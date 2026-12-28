@@ -89,7 +89,7 @@ export default function LearningPathView() {
     <>
       <PageHeader
         title="Learning path"
-        lede="Work down the path from the top. Get ready with the tasks on the left; the task on the right is what verifies the skill. Click any box for details."
+        lede="Work down the path from the top. Get ready with the tasks on the left; the quiz on the right is what verifies the skill. Click any box for details."
         actions={
           q.data &&
           (confirming ? (
@@ -237,7 +237,7 @@ function Roadmap({ view, onChange }: { view: PathView; onChange: () => void }) {
             <span className={`${s.swatch} ${s.swTask}`} /> Task
           </li>
           <li>
-            <span className={`${s.swatch} ${s.swProof}`} /> Verifies the skill
+            <span className={`${s.swatch} ${s.swProof}`} /> Proves the skill
           </li>
           <li>
             <span className={`${s.swatch} ${s.swDone}`} /> Done
@@ -349,7 +349,7 @@ function TaskNode({ t, proof, active, onOpen }: { t: StepTask; proof?: boolean; 
       <span className={s.taskKind}>
         {done ? <Check size={12} /> : null}
         {KIND[t.task.kind]}
-        {proof && !done && <span className={s.verifies}>verifies</span>}
+        {proof && !done && t.task.kind === "quiz" && <span className={s.verifies}>verifies</span>}
       </span>
       <span className={s.taskTitle}>{shortTitle(t)}</span>
     </button>
@@ -439,10 +439,10 @@ function NodePanel({
 
 const KIND_HELP: Record<Kind, string> = {
   study: "Work through this resource. It gets you ready, but marking it done doesn't verify the skill on its own.",
-  practice: "Practise until it feels easy. Like study tasks, this prepares you; the project or quiz is what verifies the skill.",
+  practice: "Practise until it feels easy. Like study tasks, this prepares you; the quiz is what verifies the skill.",
   project:
-    "Build this in your own GitHub repo, then submit the link. We check the repo against the brief, and if it passes it becomes evidence for the skill.",
-  quiz: "Pass the quiz with 70% or more. The result is added to your profile as evidence for the skill.",
+    "Build this in your own GitHub repo, then submit the link. We check the repo against the brief, and if it passes it backs the skill. The quiz is what verifies it.",
+  quiz: "Pass the quiz with 70% or more to verify the skill for 12 months.",
   retest: "Once you've worked through the path, take a new mock drive. It shows what has improved and what's still weak.",
 };
 

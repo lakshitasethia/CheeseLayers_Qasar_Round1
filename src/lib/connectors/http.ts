@@ -66,7 +66,8 @@ async function cached<T>(url: string, opts: FetchOpts, parse: (r: Response) => P
   return { status: res.status, body, cached: false, headers: res.headers };
 }
 
-export const fetchJSON = <T = unknown>(url: string, opts: FetchOpts) => cached<T>(url, opts, (r) => r.json() as Promise<T>);
+/** `pick` keeps (and caches) only part of a big response. */
+export const fetchJSON = <T = unknown>(url: string, opts: FetchOpts, pick: (body: unknown) => T = (b) => b as T) => cached<T>(url, opts, async (r) => pick(await r.json()));
 /** Text responses are cached as a JSON string. */
 export const fetchText = (url: string, opts: FetchOpts) => cached<string>(url, opts, (r) => r.text());
 
