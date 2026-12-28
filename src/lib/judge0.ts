@@ -7,13 +7,13 @@ import { join } from "node:path";
 import { AppError } from "@/lib/api";
 import { codeRunner, env } from "@/lib/env";
 
-export type Language = "python3" | "cpp" | "java" | "javascript";
+export type Language = "python3" | "c" | "cpp" | "java" | "javascript";
 export type TestCase = { stdin: string; stdout: string };
 export type TestResult = { passed: boolean; stdout: string; stderr: string; time: number | null; status: string };
 export type RunResult = { runner: "judge0" | "vercel-sandbox" | "local-dev"; results: TestResult[] };
 
 const TIMEOUT_MS = 5000;
-const JUDGE0_LANG: Record<Language, number> = { python3: 71, cpp: 54, java: 62, javascript: 63 };
+const JUDGE0_LANG: Record<Language, number> = { python3: 71, c: 50, cpp: 54, java: 62, javascript: 63 };
 
 /** Output equality ignoring trailing whitespace per line and surrounding blank lines. */
 export const sameOutput = (a: string, b: string) => {
@@ -65,7 +65,7 @@ async function runJudge0({ language, source, tests }: { language: Language; sour
 }
 
 // ── Harness: Vercel Sandbox and local dev ─────────────────────────────
-const FILE: Record<Language, string> = { python3: "main.py", javascript: "main.js", cpp: "main.cpp", java: "Main.java" };
+const FILE: Record<Language, string> = { python3: "main.py", javascript: "main.js", c: "main.c", cpp: "main.cpp", java: "Main.java" };
 
 /** Compiles once, runs every input, prints one JSON line. Expected outputs never enter the machine that runs student code. */
 const HARNESS = `
@@ -87,7 +87,8 @@ def run(cmd, stdin, secs):
     read = lambda f: open(f, "rb").read(CAP).decode("utf8", "replace")
     return {"code": p.returncode, "late": late, "stdout": read("out.txt"), "stderr": read("err.txt"), "time": round(time.time() - t, 3)}
 build = None
-if lang == "cpp": build, cmd = ["g++", "-O2", "-std=c++17", "-o", "main", "main.cpp"], ["./main"]
+if lang == "c": build, cmd = ["gcc", "-O2", "-std=gnu17", "-o", "main", "main.c", "-lm"], ["./main"]
+elif lang == "cpp": build, cmd = ["g++", "-O2", "-std=c++17", "-o", "main", "main.cpp"], ["./main"]
 elif lang == "java":
     m = re.search(r"public\\s+(?:final\\s+)?class\\s+(\\w+)", open("Main.java").read())
     name = m.group(1) if m else "Main"
@@ -123,7 +124,7 @@ export function readHarness(raw: string, tests: TestCase[]): TestResult[] {
   });
 }
 
-// The default image has Python and Node. C++ and Java run on copies of a sandbox prepared once with their compilers
+// The default image has Python and Node. C, C++ and Java run on copies of a sandbox prepared once with their compilers (g++ brings gcc)
 // (the first such run takes about a minute; it is prepared again if nobody used it for 30 days).
 const TOOLCHAIN = "placify-toolchain-v1";
 const REGION = "hnd1"; // next to the functions (vercel.json); a copy has to run where its original lives
@@ -145,7 +146,7 @@ async function runSandbox(p: { language: Language; source: string; tests: TestCa
   const copy = () => Sandbox.fork({ sourceSandbox: TOOLCHAIN, ...opts });
   let box: Awaited<ReturnType<typeof copy>> | null = null;
   try {
-    box = p.language === "cpp" || p.language === "java" ? await copy().catch(async () => { await prepare(); return copy(); }) : await Sandbox.create(opts);
+    box = p.language === "c" || p.language === "cpp" || p.language === "java" ? await copy().catch(async () => { await prepare(); return copy(); }) : await Sandbox.create(opts);
     await box.writeFiles(harnessFiles(p));
     const r = await box.runCommand({ cmd: "python3", args: harnessArgs(p.language), timeoutMs: 100_000 });
     return await r.stdout();

@@ -191,6 +191,7 @@ export function AptitudeRound({ a, reload, next }: RoundProps) {
 const LANGUAGES = [
   { key: "python3", label: "Python 3" },
   { key: "javascript", label: "JavaScript (Node)" },
+  { key: "c", label: "C" },
   { key: "cpp", label: "C++" },
   { key: "java", label: "Java" },
 ] as const;

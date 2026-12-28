@@ -302,7 +302,7 @@ Next.js keeps screens and backend in one project, which is quick for a small tea
 
 Know these before presenting, so no question is a surprise.
 
-- **The coding round uses Vercel Sandbox's free plan** on the live site: 5,000 runs a month and 10 at the same time. The first C++ or Java run takes about a minute.
+- **The coding round uses Vercel Sandbox's free plan** on the live site: 5,000 runs a month and 10 at the same time. The first C, C++ or Java run takes about a minute.
 - **Emails are recorded but not sent** on the live site. In-app notifications don't depend on email.
 - **Adzuna is not set up**, so skill demand uses our JDs and stored trend data.
 - **No screens** for recruiters, university admins, question review or company invites. The APIs exist.
