@@ -17,8 +17,12 @@ export const GET = withHandler(async (req: Request) => {
     .order("created_at", { ascending: true }).limit(200);
   if (error) throw new Error(error.message);
 
-  const paths = data.map((e) => (e.meta as { storagePath?: string } | null)?.storagePath).filter((p): p is string => !!p);
+  const pathsOf = (e: { meta: unknown }) => {
+    const m = e.meta as { storagePath?: string; images?: string[] } | null;
+    return m?.images ?? (m?.storagePath ? [m.storagePath] : []); // an achievement has up to 3 images, any other upload one file
+  };
+  const paths = data.flatMap(pathsOf);
   const signed = paths.length ? (await createAdminClient().storage.from("evidence").createSignedUrls(paths, 600)).data ?? [] : [];
   const urlFor = new Map(signed.map((s) => [s.path, s.signedUrl]));
-  return ok(data.map((e) => ({ ...e, fileUrl: urlFor.get((e.meta as { storagePath?: string } | null)?.storagePath ?? "") ?? null })));
+  return ok(data.map((e) => ({ ...e, fileUrls: pathsOf(e).flatMap((p) => urlFor.get(p) ?? []) })));
 });

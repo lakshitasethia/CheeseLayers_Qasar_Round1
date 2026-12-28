@@ -56,6 +56,8 @@ export function withHandler<A extends unknown[]>(
       // Upstream (GitHub/LeetCode/…) failures: pass 400/404/422 through, everything else is a bad gateway.
       if (err instanceof ConnectorError) return fail(err.message, [400, 404, 422].includes(err.status) ? err.status : 502);
       console.error("[api] unhandled error", err);
+      // Gemini refused or is overloaded (after llm.ts's own retries), on any route.
+      if (err instanceof Error && err.name === "ApiError") return fail("The AI service is busy right now. Wait a minute and try again.", 503);
       return fail("Internal server error", 500);
     }
   };
@@ -158,11 +160,15 @@ export async function parseUpload(req: Request, kinds: FileKind[], maxBytes = 10
   } catch {
     throw new AppError(400, "Expected multipart/form-data");
   }
-  const file = form.get(field);
+  return { form, ...(await checkFile(form.get(field), kinds, maxBytes, field)) };
+}
+
+/** One uploaded file, checked by size and magic bytes. */
+export async function checkFile(file: FormDataEntryValue | null, kinds: FileKind[], maxBytes: number, field = "file") {
   if (!(file instanceof File)) throw new AppError(400, `Missing file field '${field}'`);
   if (file.size > maxBytes) throw new AppError(413, `File too large (max ${Math.round(maxBytes / 1024 / 1024)} MB)`);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = kinds.find((k) => MAGIC[k].bytes.every((b, i) => bytes[i] === b));
   if (!kind) throw new AppError(415, `Unsupported file: expected ${kinds.join("/")}`);
-  return { form, bytes, name: file.name || `upload.${MAGIC[kind].ext}`, kind, mime: MAGIC[kind].mime, ext: MAGIC[kind].ext };
+  return { bytes, name: file.name || `upload.${MAGIC[kind].ext}`, kind, mime: MAGIC[kind].mime, ext: MAGIC[kind].ext };
 }

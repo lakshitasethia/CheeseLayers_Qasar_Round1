@@ -54,7 +54,7 @@ export default function EvidenceView() {
     <>
       <PageHeader
         title="Evidence checks"
-        lede="Certificates and documents students uploaded themselves. Look at the file, then accept it for the skills it really shows. Accepted uploads count as mentor-checked evidence."
+        lede="Certificates, documents and achievements students added themselves. Look at the file, then accept a document for the skills it really shows. An achievement is only marked Verified or declined."
       />
       <div className={kit.toolbar}>
         <Tabs
@@ -77,7 +77,7 @@ export default function EvidenceView() {
           rows.length === 0 ? (
             <div className={ui.empty}>
               <strong>{status === "pending" ? "Nothing to check" : `No ${STATUS_LABEL[status].toLowerCase()} uploads`}</strong>
-              Uploads appear here when a student adds a certificate from their Evidence page.
+              Uploads appear here when a student adds a certificate from their Evidence page, or an achievement from their Profile.
             </div>
           ) : (
             <div className={kit.tableWrap}>
@@ -100,7 +100,7 @@ export default function EvidenceView() {
                         <span className={kit.sub}>{[e.students?.roll_no, e.students?.branch].filter(Boolean).join(", ")}</span>
                       </td>
                       <td>{e.title}</td>
-                      <td>{(e.meta?.claimed_skills ?? []).map(skillName).join(", ") || "–"}</td>
+                      <td>{e.meta?.kind === "achievement" ? "Achievement" : (e.meta?.claimed_skills ?? []).map(skillName).join(", ") || "–"}</td>
                       <td className={kit.nowrap}>{fmtDate(status === "pending" ? e.observed_at : e.attested_at)}</td>
                     </tr>
                   ))}
@@ -130,6 +130,7 @@ export default function EvidenceView() {
 
 function EvidenceDetail({ e, onDone }: { e: Attestation; onDone: (msg: string) => void }) {
   const claimed = e.meta?.claimed_skills ?? [];
+  const achievement = e.meta?.kind === "achievement";
   const [suggested] = useState(() => suggestFromTitle(e.title).filter((k) => !claimed.includes(k)));
   const [added, setAdded] = useState<string[]>([]);
   const [skills, setSkills] = useState<Set<string>>(new Set(claimed));
@@ -165,9 +166,9 @@ function EvidenceDetail({ e, onDone }: { e: Attestation; onDone: (msg: string) =
     try {
       const r = await api<{ skillsChanged: number }>(`/api/officer/attestations/${e.id}`, {
         method: "POST",
-        body: { decision, skills: decision === "accept" ? [...skills] : undefined, note: note.trim() || undefined },
+        body: { decision, skills: decision === "accept" && !achievement ? [...skills] : undefined, note: note.trim() || undefined },
       });
-      onDone(decision === "accept" ? `Accepted. ${r.skillsChanged} skill${r.skillsChanged === 1 ? "" : "s"} on the profile changed.` : "Rejected. The student has been told.");
+      onDone(decision === "accept" ? achievement ? "Achievement verified. The student has been told." : `Accepted. ${r.skillsChanged} skill${r.skillsChanged === 1 ? "" : "s"} on the profile changed.` : "Rejected. The student has been told.");
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -177,24 +178,37 @@ function EvidenceDetail({ e, onDone }: { e: Attestation; onDone: (msg: string) =
 
   return (
     <>
-      {e.fileUrl ? (
-        <a href={e.fileUrl} target="_blank" rel="noreferrer" className={`${ui.btn} ${ui.ghost}`} style={{ marginTop: 16 }}>
-          Open the file <External size={14} />
-        </a>
+      {e.fileUrls.length ? (
+        <div className={ui.row} style={{ marginTop: 16 }}>
+          {e.fileUrls.map((url, i) => (
+            <a key={url} href={url} target="_blank" rel="noreferrer" className={`${ui.btn} ${ui.ghost}`}>
+              {achievement ? `Image ${i + 1}` : "Open the file"} <External size={14} />
+            </a>
+          ))}
+        </div>
       ) : (
         <p className={kit.muted} style={{ marginTop: 16 }}>
-          The file isn&apos;t available.
+          {achievement ? "The student didn't add any images." : <>The file isn&apos;t available.</>}
         </p>
       )}
       <dl className={kit.facts}>
         <dt>Student</dt>
         <dd>{[e.students?.full_name, e.students?.roll_no].filter(Boolean).join(", ")}</dd>
         <dt>Dated</dt>
-        <dd>{fmtDate(e.observed_at)}</dd>
+        <dd>
+          {fmtDate(e.observed_at)}
+          {e.meta?.ongoing && ", ongoing"}
+        </dd>
+        {!!e.meta?.partners?.length && (
+          <>
+            <dt>Partners</dt>
+            <dd>{e.meta.partners.join(", ")}</dd>
+          </>
+        )}
       </dl>
 
-      <h3 className={kit.panelSub}>Skills it shows</h3>
-      {pending && (
+      {!achievement && <h3 className={kit.panelSub}>Skills it shows</h3>}
+      {pending && !achievement && (
         <p className={kit.muted} style={{ fontSize: 13.5, marginBottom: 10 }}>
           {claimed.length ? "Untick any the document doesn't really show." : "The student didn't name any skills."}
           {suggested.length ? " Suggestions come from the document's title: tick the ones it proves." : ""} Add others below.
@@ -215,8 +229,8 @@ function EvidenceDetail({ e, onDone }: { e: Attestation; onDone: (msg: string) =
           ))}
         </ul>
       )}
-      {!pending && !listed.length && <p className={kit.muted}>No skills were named.</p>}
-      {pending && (
+      {!pending && !achievement && !listed.length && <p className={kit.muted}>No skills were named.</p>}
+      {pending && !achievement && (
         <div style={{ marginTop: 12 }}>
           <label className={ui.label} htmlFor="att-skill">
             Add a skill
@@ -257,8 +271,8 @@ function EvidenceDetail({ e, onDone }: { e: Attestation; onDone: (msg: string) =
           <textarea id="att-note" className={kit.textarea} value={note} onChange={(ev) => setNote(ev.target.value)} maxLength={1000} />
           {error && <Notice kind="alert">{error}</Notice>}
           <div className={kit.decideRow}>
-            <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={() => decide("accept")} disabled={!!busy || skills.size === 0}>
-              {busy === "accept" ? "Saving…" : `Accept for ${skills.size} skill${skills.size === 1 ? "" : "s"}`}
+            <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={() => decide("accept")} disabled={!!busy || (!achievement && skills.size === 0)}>
+              {busy === "accept" ? "Saving…" : achievement ? "Mark as verified" : `Accept for ${skills.size} skill${skills.size === 1 ? "" : "s"}`}
             </button>
             <button type="button" className={`${ui.btn} ${ui.ghost} ${kit.danger}`} onClick={() => decide("reject")} disabled={!!busy}>
               {busy === "reject" ? "Saving…" : "Reject"}

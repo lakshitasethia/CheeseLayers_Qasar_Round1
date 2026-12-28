@@ -3,7 +3,7 @@ import { resumePdf } from "@/lib/resume";
 import { resumeOpts } from "@/lib/resume-query";
 import { limitBucket } from "@/lib/accounts";
 
-/** My resume as a PDF: verified skills only (claimed with ?include_claimed=true), no email unless ?include_contact=true, ordered for ?jd_id. */
+/** My resume as a PDF: what we hold combined with the resume I uploaded, all my skills (verified first), my latest achievements; no email unless ?include_contact=true, ordered for ?jd_id. */
 export const GET = withHandler(async (req: Request) => {
   const ctx = await getCollegeContext("student");
   await limitBucket("resume", ctx.userId);

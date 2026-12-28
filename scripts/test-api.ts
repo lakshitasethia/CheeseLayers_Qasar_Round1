@@ -1119,9 +1119,8 @@ async function main() {
       const testerEmail = TESTER;
       check("GET /api/students/me/resume.tex: \\section, no unescaped % or &, no email by default", texR.status === 200 && /\\section\{Technical Skills\}/.test(tex)
         && !/(?<!\\)[&%]/.test(tex.replace(/^% .*$/gm, "")) && !tex.includes(testerEmail) && tex.trim().endsWith("\\end{document}"), tex.slice(0, 400));
-      const texContact = (await download(TESTER, "/api/students/me/resume.tex?include_contact=true&include_claimed=true")).buf.toString("utf8");
-      check("resume.tex?include_contact=true adds the email; include_claimed marks claimed skills as not verified", texContact.includes(testerEmail)
-        && /Also learning \(not yet verified\)/.test(texContact));
+      const texContact = (await download(TESTER, "/api/students/me/resume.tex?include_contact=true")).buf.toString("utf8");
+      check("resume.tex?include_contact=true adds the email", texContact.includes(testerEmail));
       const nimbusJdId = (await admin.from("drives").select("jd_id").eq("id", nimbusReal.id).single()).data!.jd_id as string;
       const witJd = (await admin.from("jds").select("id").neq("college_id", sieId).limit(1).single()).data!.id as string;
       check("resume tailored to a JD of my college → 200; another college's JD → 404; unknown option → 400",

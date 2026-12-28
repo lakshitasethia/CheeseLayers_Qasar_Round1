@@ -127,10 +127,10 @@ export type Attestation = {
   title: string;
   status: string;
   observed_at: string | null;
-  meta: { claimed_skills?: string[]; storagePath?: string } | null;
+  meta: { kind?: string; claimed_skills?: string[]; storagePath?: string; ongoing?: boolean; partners?: string[] } | null;
   attested_at: string | null;
   students: { full_name: string; roll_no: string | null; branch: string | null; batch: number | null } | null;
-  fileUrl: string | null;
+  fileUrls: string[];
 };
 
 // GET /api/officer/companies

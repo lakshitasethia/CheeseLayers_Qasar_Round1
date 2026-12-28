@@ -525,6 +525,8 @@ function ImportCard({ type, source, onChange }: { type: "resume" | "linkedin"; s
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!file) return;
+    // The host refuses bigger requests before they reach our code.
+    if (file.size > 4 * 1024 * 1024) return setMsg({ kind: "alert", text: "This file is over 4 MB. Export a smaller version and try again." });
     const fd = new FormData();
     fd.append("file", file);
     setBusy(true);

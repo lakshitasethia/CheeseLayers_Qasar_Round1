@@ -8,6 +8,7 @@ import { useMe } from "@/components/student/shell";
 import type { Student } from "@/components/student/types";
 import { Notice, PageHeader, ui } from "@/components/student/ui";
 import { BRANCHES } from "@/types/roles";
+import Achievements from "./achievements";
 import s from "./profile.module.css";
 
 // Same rule as PUT /api/students/me/profile: once on file, these are locked, except for one save after the T&P officer allows it.
@@ -196,11 +197,12 @@ export default function ProfileView() {
           </button>
         </div>
       </form>
+      {st && !PREVIEW && <Achievements />}
     </>
   );
 }
 
-/** One click: the server builds the PDF from the saved profile (verified skills, projects, achievements). */
+/** One click: the server builds the PDF from the saved profile and the resume the student uploaded. */
 function ResumeButton({ name }: { name: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

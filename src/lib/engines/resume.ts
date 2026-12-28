@@ -1,7 +1,8 @@
 // Resume in the one format Placify produces: Education, Technical Skills, Academic Projects, Research, Certifications,
-// Co-curricular Activities. Pure: the loader, README fetch and PDF drawing are in src/lib/resume.ts.
-// Skills are verified ones only (claimed only with includeClaimed, marked as such); the email only with includeContact.
-// Degree, dates and activities come from the resume the student imported; college and CGPA from the college's record.
+// Achievements and Extra-curricular. Pure: the loader, README fetch and PDF drawing are in src/lib/resume.ts.
+// It combines what we hold with the resume the student uploaded: all their skills (verified first), our repos plus a project only
+// on their resume, their experience and certificates, and their achievements from both. College and CGPA come from the college's record;
+// the email is added only with includeContact.
 import { normalizeSkill, skillsInText } from "@/lib/engines/taxonomy";
 import { getStaticData } from "@/lib/static-data";
 
@@ -9,14 +10,17 @@ type Imported = {
   education?: { institute?: string; degree?: string; year?: string }[];
   projects?: { title: string; description?: string; tech?: string[]; url?: string }[];
   experience?: { company: string; title?: string; duration?: string; description?: string }[];
+  certifications?: string[];
+  achievements?: { title: string; date?: string; partners?: string[]; description?: string }[];
+  skillSlugs?: string[];
+  unmappedSkills?: string[]; // on their resume but not in our skill list
 };
 export type ResumeInput = {
   student: { full_name: string; branch: string | null; batch: number | null; cgpa: number | null; college: string | null; email: string | null };
   sources: { type: string; handle: string | null; consent_on: boolean }[];
   skills: { slug: string; name: string; category: string; state: "claimed" | "verified" | "expired"; confidence: number | null }[];
-  evidence: { type: string; title: string | null; url: string | null; meta: Record<string, unknown> | null }[];
+  evidence: { type: string; title: string | null; url: string | null; meta: Record<string, unknown> | null; status?: string; observed_at?: string | null }[];
   requirement?: { label: string; skills: { slug: string; weight: number }[] } | null;
-  includeClaimed?: boolean;
   includeContact?: boolean;
 };
 
@@ -26,22 +30,24 @@ export type ResumeEntry = { title: string; org: string; dates: string; bullets: 
 export type ResumeData = {
   header: { name: string; email: string | null; links: { type: string; label: string; url: string }[] };
   education: { college: string; degree: string; dates: string; cgpa: number | null };
-  skills: { verified: { category: string; items: string[] }[]; claimed: string[] };
+  skills: { category: string; items: string[] }[];
   projects: ResumeProject[];
   experience: ResumeEntry[];
   research: ResumeEntry[];
   certifications: { name: string; date: string; via: { label: string; url: string } | null }[];
-  activities: ResumeEntry[];
+  achievements: ResumeEntry[];
 };
 
 const PROJECTS = 3;
+const PER_GROUP = 10; // skills on one line of the resume
+const ACHIEVEMENTS = 5;
 const LINK: Record<string, (h: string) => { label: string; url: string }> = {
   linkedin: (h) => ({ label: "LinkedIn", url: `https://www.linkedin.com/${h.replace(/^\/+/, "")}` }),
   github: (h) => ({ label: "GitHub", url: `https://github.com/${h}` }),
   codeforces: (h) => ({ label: "Codeforces", url: `https://codeforces.com/profile/${h}` }),
   leetcode: (h) => ({ label: "LeetCode", url: `https://leetcode.com/u/${h}/` }),
 };
-const GROUPS = ["Languages", "ML/DS", "LLM/GenAI", "Backend & Data", "Frontend", "Tools", "CS Fundamentals"];
+const GROUPS = ["Languages", "ML/DS", "LLM/GenAI", "Backend & Data", "Frontend", "Tools", "CS Fundamentals", "Other"];
 const LANGUAGES = new Set(["python", "java", "go", "rust", "kotlin", "csharp", "php", "ruby", "sql", "c", "cpp", "javascript", "typescript", "r-programming", "shell-scripting"]);
 const GENAI = new Set(["generative-ai", "prompt-engineering", "llm-orchestration", "rag", "vector-databases", "llm-apis", "huggingface"]);
 const BY_CATEGORY: Record<string, string> = { data_ml: "ML/DS", backend: "Backend & Data", frontend: "Frontend", cloud_devops: "Tools", dsa: "CS Fundamentals", core_cs: "CS Fundamentals" };
@@ -59,6 +65,16 @@ export function monthYear(iso: unknown): string {
   const d = typeof iso === "string" ? new Date(iso) : null;
   return d && !Number.isNaN(d.getTime()) ? `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` : "";
 }
+
+/** The latest month in free text ("Mar 2025 \u2013 Present", "2026-04", "2024") as a number to sort by; still going on is latest of all, no date is oldest. */
+export function recency(dates: string): number {
+  if (/present|ongoing|current|till date/i.test(dates)) return Infinity;
+  const iso = [...dates.matchAll(/\b((?:19|20)\d\d)-(\d\d)/g)].map((m) => Number(m[1]) * 12 + Number(m[2]));
+  const written = [...dates.matchAll(/(?:\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+)?\b((?:19|20)\d\d)\b/gi)]
+    .map((m) => Number(m[2]) * 12 + (m[1] ? "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(m[1].toLowerCase()) / 3 + 1 : 0));
+  return Math.max(0, ...iso, ...written);
+}
+const listed = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 /** "Role - Group (ABC)" or "Role (Club)". */
 export const heading = (x: ResumeEntry) => (!x.org ? x.title : x.org.includes("(") ? `${x.title} - ${x.org}` : `${x.title} (${x.org})`);
@@ -107,14 +123,19 @@ export function buildResume(input: ResumeInput, written: Map<string, ResumeProje
   const imported = importedOf(input);
 
   const groups = new Map<string, string[]>();
-  for (const s of input.skills.filter((x) => x.state === "verified" && groupOf(x)).sort((a, b) => w(b.slug) - w(a.slug) || (b.confidence ?? 0) - (a.confidence ?? 0) || a.name.localeCompare(b.name)))
-    groups.set(groupOf(s), [...(groups.get(groupOf(s)) ?? []), s.name]);
+  const onTheirs = new Set(imported.skillSlugs ?? []);
+  const first = (s: ResumeInput["skills"][number]) => (s.state === "verified" ? 2 : onTheirs.has(s.slug) ? 1 : 0);
+  for (const s of input.skills.filter((x) => groupOf(x)).sort((a, b) => w(b.slug) - w(a.slug) || first(b) - first(a) || (b.confidence ?? 0) - (a.confidence ?? 0) || a.name.localeCompare(b.name)))
+    groups.set(groupOf(s), [...(groups.get(groupOf(s)) ?? []), s.name].slice(0, PER_GROUP));
+  const extra = [...new Set((imported.unmappedSkills ?? []).map(clean).filter((x) => x.length > 1 && x.length <= 30))].slice(0, PER_GROUP);
+  if (extra.length) groups.set("Other", extra);
 
   const repos = rankRepos(input);
-  // Projects from the student's own resume with no matching repo only fill empty places: repos are evidence, these aren't.
+  // One place is kept for a project that is only on the student's own resume; the rest fill whatever our repos leave empty.
   const others = (imported.projects ?? []).filter((p) => !repos.some((r) => sameProject(r.name, p.title)))
     .map((p): ResumeProject => ({ name: clean(p.title), url: p.url && /^https:\/\//.test(p.url) ? p.url : null, tech: (p.tech ?? []).map(clean).slice(0, 7), date: "", bullets: sentences(text(p.description)) }));
-  const projects = [...repos.flatMap((r) => written.get(r.url!) ?? []), ...repos.filter((r) => !written.has(r.url!)), ...others].slice(0, PROJECTS);
+  const ours = [...repos.flatMap((r) => written.get(r.url!) ?? []), ...repos.filter((r) => !written.has(r.url!))];
+  const projects = [...ours.slice(0, others.length ? PROJECTS - 1 : PROJECTS), ...others].slice(0, PROJECTS);
 
   const entries = (imported.experience ?? []).map((x): ResumeEntry => ({ title: text(x.title) || clean(x.company), org: x.title ? clean(x.company) : "", dates: text(x.duration), bullets: sentences(text(x.description)) }));
   const research = entries.filter((x) => /research/i.test(`${x.title} ${x.org}`));
@@ -125,10 +146,33 @@ export function buildResume(input: ResumeInput, written: Map<string, ResumeProje
     .map((e) => ({ e, issued: text(e.meta?.issuedAt) }))
     .sort((a, b) => b.issued.localeCompare(a.issued))
     .filter(({ e }) => !seen.has(key(e.title!)) && seen.add(key(e.title!)))
-    .slice(0, 4)
-    .map(({ e, issued }) => {
+    .map(({ e, issued }): ResumeData["certifications"][number] => {
       return { name: certName(e.title!, text(e.meta?.issuer)), date: monthYear(issued), via: e.url ? { label: e.type === "badge" ? "Credly" : e.url.includes("coursera") ? "Coursera" : "Link", url: e.url } : null };
     });
+
+  // Certificates that are only on their resume come after the ones we can link to.
+  for (const c of (imported.certifications ?? []).map(clean)) {
+    if (c && ![...seen].some((k) => k.includes(key(c)) || key(c).includes(k)) && seen.add(key(c))) certifications.push({ name: c, date: "", via: null });
+  }
+
+  // Achievements: the student's own section (one the officer declined is left out), then their resume's, then its club roles. Latest first.
+  const added = input.evidence.filter((e) => e.type === "upload" && e.meta?.kind === "achievement" && e.status !== "rejected" && e.title).map((e): ResumeEntry => {
+    const partners = ((e.meta!.partners as string[] | undefined) ?? []).map(clean).filter(Boolean);
+    const date = monthYear(e.observed_at);
+    return { title: clean(e.title!), org: "", dates: e.meta!.ongoing ? `${date} \u2013 Present` : date, bullets: partners.length ? [`Team achievement with ${listed(partners)}.`] : [] };
+  });
+  const theirs = (imported.achievements ?? []).map((a): ResumeEntry => {
+    const partners = (a.partners ?? []).map(clean).filter(Boolean);
+    return { title: clean(a.title), org: "", dates: /^\d{4}-\d\d/.test(a.date ?? "") ? monthYear(a.date) : text(a.date),
+      bullets: [...sentences(text(a.description)).slice(0, 1), ...(partners.length ? [`Team achievement with ${listed(partners)}.`] : [])] };
+  });
+  const have = new Set<string>();
+  const achievements = [...added, ...theirs, ...entries.filter((x) => !research.includes(x) && !experience.includes(x))]
+    .filter((x) => x.title && !have.has(key(x.title)) && have.add(key(x.title)))
+    .map((x) => ({ x, at: recency(x.dates) }))
+    .sort((a, b) => (a.at === b.at ? 0 : b.at - a.at))
+    .slice(0, ACHIEVEMENTS)
+    .map(({ x }) => x);
 
   const st = input.student;
   const school = imported.education?.[0];
@@ -139,12 +183,8 @@ export function buildResume(input: ResumeInput, written: Map<string, ResumeProje
       links: Object.keys(LINK).flatMap((t) => input.sources.filter((s) => s.type === t && s.consent_on && s.handle).slice(0, 1).map((s) => ({ type: t, ...LINK[t](s.handle!) }))),
     },
     education: { college: clean((st.college ?? "").replace(/\s*\(Demo\)$/i, "")), degree: text(school?.degree) || (st.branch ? `B.E. in ${st.branch}` : "B.E."), dates: text(school?.year) || (st.batch ? `Class of ${st.batch}` : ""), cgpa: st.cgpa },
-    skills: {
-      verified: GROUPS.filter((g) => groups.has(g)).map((g) => ({ category: g, items: groups.get(g)! })),
-      claimed: input.includeClaimed ? input.skills.filter((s) => s.state !== "verified").map((s) => s.name).sort() : [],
-    },
-    projects, experience: experience.slice(0, 3), research: research.slice(0, 2), certifications,
-    activities: entries.filter((x) => !research.includes(x) && !experience.includes(x)).slice(0, 4),
+    skills: GROUPS.filter((g) => groups.has(g)).map((g) => ({ category: g, items: groups.get(g)! })),
+    projects, experience: experience.slice(0, 3), research: research.slice(0, 2), certifications: certifications.slice(0, 4), achievements,
   };
 }
 
@@ -152,9 +192,10 @@ export function buildResume(input: ResumeInput, written: Map<string, ResumeProje
 export function trimResume(d: ResumeData): ResumeData | null {
   const longest = d.projects.findLastIndex((p) => p.bullets.length > 2);
   if (d.certifications.length > 2) return { ...d, certifications: d.certifications.slice(0, -1) };
-  if (d.activities.length > 2) return { ...d, activities: d.activities.slice(0, -1) };
+  if (d.achievements.length > 3) return { ...d, achievements: d.achievements.slice(0, -1) };
   if (longest >= 0) return { ...d, projects: d.projects.map((p, i) => (i === longest ? { ...p, bullets: p.bullets.slice(0, -1) } : p)) };
   if (d.projects.length > 2) return { ...d, projects: d.projects.slice(0, -1) };
+  if (d.achievements.length > 2) return { ...d, achievements: d.achievements.slice(0, -1) };
   if (d.certifications.length) return { ...d, certifications: d.certifications.slice(0, -1) };
   return null;
 }
@@ -203,8 +244,7 @@ export function toLatex(d: ResumeData): string {
     "\\end{center}",
     ...section("Education", [`\\entry{\\textbf{${e(edu.college)}}}{${e(edu.dates)}}`, `${e(edu.degree)}\\par`, ...(edu.cgpa !== null ? [`\\textbf{CGPA: ${edu.cgpa}}\\par`] : [])]),
     ...section("Technical Skills", [
-      ...(d.skills.verified.length ? d.skills.verified.map((g) => `\\textbf{${e(g.category)}:} ${e(g.items.join(", "))}\\par\\vspace{2pt}`) : ["No verified skills yet.\\par"]),
-      ...(d.skills.claimed.length ? [`\\textbf{Also learning (not yet verified):} ${e(d.skills.claimed.join(", "))}\\par`] : []),
+      ...(d.skills.length ? d.skills.map((g) => `\\textbf{${e(g.category)}:} ${e(g.items.join(", "))}\\par\\vspace{2pt}`) : ["No skills added yet.\\par"]),
     ]),
     ...section("Academic Projects", d.projects.flatMap((p) => [
       `\\entry{\\textbf{${p.url ? `\\href{${escapeUrl(p.url)}}{${e(p.name)} \\faExternalLink*}` : e(p.name)}}}{${e(p.date)}}`,
@@ -217,7 +257,7 @@ export function toLatex(d: ResumeData): string {
       `\\entry{\\textbf{${e(c.name)}}}{${e(c.date)}}`,
       ...(c.via ? [`Credentials: \\href{${escapeUrl(c.via.url)}}{${c.via.label}}\\par`] : []),
     ])),
-    ...section("Co-curricular Activities", d.activities.flatMap(entry)),
+    ...section("Achievements and Extra-curricular", d.achievements.flatMap(entry)),
     "",
     "\\end{document}",
     "",

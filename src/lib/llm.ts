@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { ApiError, GoogleGenAI } from "@google/genai";
 import { z } from "zod";
+import { ConnectorError } from "@/lib/connectors/http";
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -57,6 +58,8 @@ type GenerateJSONOpts<S extends z.ZodType> = {
   schema: S;
   cacheKey?: string;
   temperature?: number;
+  /** Sent along with the prompt, for PDFs whose text can't be extracted here (scans, unusual fonts). */
+  pdf?: Uint8Array;
   /** Count a real model call (not a cache hit) against this bucket; over budget → 429 (AppError). */
   rateLimit?: { bucket: import("@/lib/accounts").Bucket; who: string };
 };
@@ -93,7 +96,7 @@ export async function generateJSONWithMeta<S extends z.ZodType>(
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     const res = await callModel({
       model,
-      contents: currentPrompt,
+      contents: opts.pdf ? [{ inlineData: { mimeType: "application/pdf", data: Buffer.from(opts.pdf).toString("base64") } }, { text: currentPrompt }] : currentPrompt,
       config: {
         systemInstruction: system,
         temperature,
@@ -123,7 +126,8 @@ export async function generateJSONWithMeta<S extends z.ZodType>(
   }
 
   console.info(`[llm] model=${model} cache=miss failed latency=${Date.now() - t0}ms`);
-  throw new Error(`LLM output failed validation after ${MAX_RETRIES + 1} attempts: ${lastError}`);
+  console.error(`[llm] output failed validation after ${MAX_RETRIES + 1} attempts: ${lastError}`);
+  throw new ConnectorError(502, "The AI's answer couldn't be used. Please try again.");
 }
 
 export async function generateText(opts: { system: string; prompt: string }): Promise<string> {

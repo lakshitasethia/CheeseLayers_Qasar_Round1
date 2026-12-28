@@ -13,7 +13,7 @@ import { generateJSON } from "@/lib/llm";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type Ctx = AuthContext & { collegeId: string };
-export type ResumeOpts = { jdId?: string; includeClaimed?: boolean; includeContact?: boolean };
+export type ResumeOpts = { jdId?: string; includeContact?: boolean };
 
 export async function resumeData(ctx: Ctx, opts: ResumeOpts = {}): Promise<ResumeData> {
   const id = ctx.userId;
@@ -21,7 +21,7 @@ export async function resumeData(ctx: Ctx, opts: ResumeOpts = {}): Promise<Resum
     ctx.db.from("students").select("full_name, branch, batch, cgpa, colleges(name)").eq("id", id).single(),
     ctx.db.from("sources").select("type, handle, consent_on").eq("student_id", id),
     ctx.db.from("student_skills").select("state, confidence, skills(slug, name, category)").eq("student_id", id),
-    ctx.db.from("evidence").select("type, title, url, meta").eq("student_id", id).in("type", ["repo", "badge", "cert", "resume"]).order("created_at", { ascending: false }),
+    ctx.db.from("evidence").select("type, title, url, meta, status, observed_at").eq("student_id", id).in("type", ["repo", "badge", "cert", "resume", "upload"]).order("created_at", { ascending: false }),
     // Students can't read JDs under RLS; this one is read for the student's own college only.
     opts.jdId ? createAdminClient().from("jds").select("role, extracted").eq("id", opts.jdId).eq("college_id", ctx.collegeId).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
@@ -38,7 +38,6 @@ export async function resumeData(ctx: Ctx, opts: ResumeOpts = {}): Promise<Resum
     }),
     evidence: evidence.data! as ResumeInput["evidence"],
     requirement: jd.data ? requirementFromJd(jd.data) : null,
-    includeClaimed: opts.includeClaimed,
     includeContact: opts.includeContact,
   };
   return onePage(buildResume(input, await describeProjects(ctx, input)));
@@ -240,8 +239,8 @@ export async function drawPdf(d: ResumeData): Promise<{ pdf: Buffer; fits: boole
     put(e.degree, LEFT, y);
     if (e.cgpa !== null) { y += LINE; put(`CGPA: ${e.cgpa}`, LEFT, y, { font: "bold" }); }
   });
-  const skills = [...d.skills.verified.map((g) => [g.category, g.items.join(", ")]), ...(d.skills.claimed.length ? [["Also learning (not yet verified)", d.skills.claimed.join(", ")]] : [])];
-  section("Technical Skills", skills.length ? skills : [["", "No verified skills yet."]], 13.1, ([k, v]) => paragraph(k ? `**${k}:** ${v}` : v, LEFT, {}, false));
+  const skills = d.skills.map((g) => [g.category, g.items.join(", ")]);
+  section("Technical Skills", skills.length ? skills : [["", "No skills added yet."]], 13.1, ([k, v]) => paragraph(k ? `**${k}:** ${v}` : v, LEFT, {}, false));
   section("Academic Projects", d.projects, 17.4, (p) => {
     const link: Style = p.url ? { color: BLUE, link: p.url } : {};
     const end = left(p.name, p.date, link);
@@ -257,7 +256,7 @@ export async function drawPdf(d: ResumeData): Promise<{ pdf: Buffer; fits: boole
     right(c.date);
     if (c.via) { y += LINE; put(c.via.label, put("Credentials: ", LEFT, y), y, { color: BLUE, link: c.via.url }); }
   });
-  section("Co-curricular Activities", d.activities, 17.4, entry);
+  section("Achievements and Extra-curricular", d.achievements, 17.4, entry);
   doc.end();
   return { pdf: await done, fits: y <= BOTTOM };
 }
