@@ -333,8 +333,9 @@ export async function startQuiz(ctx: Ctx, slug: string) {
   if (pErr) throw new AppError(500, "Could not load earlier quizzes", pErr.message);
   const open = past.filter((q) => q.status === "in_progress");
   const running = open.find((q) => quizEnds(q.started_at) > Date.now());
-  for (const q of open) if (q !== running) await closeQuiz(q, Math.min(Date.now(), quizEnds(q.started_at)));
+  // Leave any duplicate alone: closing it counts as a fail, which would refuse the running one when it is submitted.
   if (running) return quizPayload(ctx, running, 0);
+  for (const q of open) await closeQuiz(q, quizEnds(q.started_at));
   await refuseEarlyRetry(ctx.userId, slug);
 
   const topic = APT_TOPIC[slug] ?? slug;
