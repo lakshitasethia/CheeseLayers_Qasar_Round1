@@ -22,7 +22,7 @@ export function useNow() {
 }
 
 /** The deadline comes from the server's startedAt; submitting after it is allowed but flagged late. */
-function Timer({ startedAt, minutes }: { startedAt: string; minutes: number }) {
+export function Timer({ startedAt, minutes, lateText }: { startedAt: string; minutes: number; lateText?: string }) {
   const now = useNow();
   const left = Date.parse(startedAt) + minutes * 60_000 - now;
   const late = left < 0;
@@ -32,13 +32,13 @@ function Timer({ startedAt, minutes }: { startedAt: string; minutes: number }) {
   return (
     <span className={`${s.timer} ${late ? s.timerLate : ""}`} role="timer" aria-live="off">
       <Clock size={17} />
-      {late ? `Time's up · ${mm}:${ss} over, answers count as late` : `${mm}:${ss} left`}
+      {late ? lateText ?? `Time's up · ${mm}:${ss} over, answers count as late` : `${mm}:${ss} left`}
     </span>
   );
 }
 
 /** Answers survive a page reload within the tab. */
-function useDraft<T>(key: string, initial: T) {
+export function useDraft<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(() => {
     if (typeof window === "undefined") return initial;
     try {

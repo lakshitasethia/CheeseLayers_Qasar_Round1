@@ -1337,9 +1337,9 @@ async function main() {
     check("a day later: gone from the list, can start again", (await listed()) === undefined && (await api(TESTER, "POST", "/api/students/me/mock/start", { role: "backend" })).status === 201);
     // Skill quiz: Docker (bank has none → ONE generation call on the first run, reused afterwards).
     const quiz = await api(TESTER, "POST", "/api/students/me/quiz/start", { skill: "docker" });
-    check("quiz start: 10 MCQs, no keys", quiz.status === 201 && quiz.body.data.questions.length === 10 && !SECRET_KEYS.test(JSON.stringify(quiz.body.data)), quiz.body.error ?? quiz.body.data?.questions?.length);
+    check("quiz start: 15 MCQs, no keys", quiz.status === 201 && quiz.body.data.questions.length === 15 && !SECRET_KEYS.test(JSON.stringify(quiz.body.data)), quiz.body.error ?? quiz.body.data?.questions?.length);
     const qKeys = (await admin.from("question_secrets").select("question_id, answer").in("question_id", (quiz.body.data?.questions ?? []).map((q: { id: string }) => q.id))).data ?? [];
-    const qAnswers = Object.fromEntries(qKeys.map((k, i) => [k.question_id, i < 8 ? k.answer.answerIndex : (k.answer.answerIndex + 1) % 4]));
+    const qAnswers = Object.fromEntries(qKeys.map((k, i) => [k.question_id, i < 12 ? k.answer.answerIndex : (k.answer.answerIndex + 1) % 4]));
     const qs = await api(TESTER, "POST", `/api/students/me/quiz/${quiz.body.data?.attempt?.id}/submit`, { answers: qAnswers });
     check("quiz 80% → quiz evidence → Docker verified", qs.status === 200 && qs.body.data.pct === 80 && !!qs.body.data.evidenceId
       && (await api(TESTER, "GET", "/api/students/me/skills/docker")).body.data?.state === "verified", qs.body);

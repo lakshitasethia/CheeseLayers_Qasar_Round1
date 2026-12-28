@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "@/components/api-client";
 import { useMe } from "@/components/student/shell";
 import { Notice, ui } from "@/components/student/ui";
-import { LOCK_HOURS, MAX_SWITCHES } from "@/lib/engines/mock-rules";
+import { LOCK_HOURS, MAX_SWITCHES, QUIZ_RETRY_HOURS } from "@/lib/engines/mock-rules";
 import s from "../mock.module.css";
 
 /** Browser shortcuts that would open or switch tabs. Refresh is left out on purpose: it is an allowed way out. */
@@ -19,13 +19,26 @@ const watermark = (text: string) => {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 };
 
+/** What differs between the two exams that use the lock. */
+const KINDS = {
+  mock: { finish: "finish the mock drive", blocked: `you can't take a mock drive for ${LOCK_HOURS} hours`, back: "/student/mock-drive", backLabel: "Back to mock drives" },
+  quiz: { finish: "submit the quiz", blocked: `you can't take this skill's quiz for ${QUIZ_RETRY_HOURS} hours`, back: "/student/skills", backLabel: "Back to my skills" },
+} as const;
+
 /**
  * Runs an attempt in full screen with copy, paste and tab shortcuts off, and counts every time the student leaves.
  * "Entered" lives in memory only, so a refresh always lands back on the enter page.
  * ponytail: a web page can't forbid leaving (Esc, Cmd+Tab), screenshots or screen recording. So it covers the questions
  * when the student leaves or presses screenshot keys, and prints their name over them. A real block needs a lockdown browser.
  */
-export default function ExamLock({ id, startSwitches, children }: { id: string; startSwitches: number; children: React.ReactNode }) {
+export default function ExamLock({ kind, leavePath, startSwitches = 0, children }: {
+  kind: keyof typeof KINDS;
+  /** POSTed to each time the student leaves; null while there is no attempt to count against yet. */
+  leavePath: string | null;
+  startSwitches?: number;
+  children: React.ReactNode;
+}) {
+  const k = KINDS[kind];
   const { me } = useMe();
   const box = useRef<HTMLDivElement>(null);
   const isAway = useRef(false); // one exit fires several events; count it once
@@ -57,10 +70,11 @@ export default function ExamLock({ id, startSwitches, children }: { id: string; 
 
   /** The server keeps the count, so a refresh doesn't reset it. The student can't return until it is saved. */
   async function saveSwitch() {
+    if (!leavePath) return;
     setSaving("busy");
     setError(null);
     try {
-      const r = await api<{ switches: number; blockedUntil: string | null }>(`/api/students/me/mock/${id}/switch`, { method: "POST", keepalive: true });
+      const r = await api<{ switches: number; blockedUntil: string | null }>(leavePath, { method: "POST", keepalive: true });
       setSwitches(r.switches);
       setSaving(null);
       if (r.blockedUntil) {
@@ -152,10 +166,10 @@ export default function ExamLock({ id, startSwitches, children }: { id: string; 
       <section className={ui.panel} role="alert">
         <h2 className={ui.panelTitle}>Your exam has ended</h2>
         <p className={`${s.lead} ${s.gap}`}>
-          You left the exam {MAX_SWITCHES} times. This attempt won&apos;t be graded, and you can&apos;t take a mock drive for the next {LOCK_HOURS} hours.
+          You left the exam {MAX_SWITCHES} times. This attempt won&apos;t be graded, and {k.blocked}.
         </p>
-        <Link href="/student/mock-drive" className={`${ui.btn} ${ui.primary} ${s.gap}`}>
-          Back to mock drives
+        <Link href={k.back} className={`${ui.btn} ${ui.primary} ${s.gap}`}>
+          {k.backLabel}
         </Link>
       </section>
     );
@@ -170,10 +184,9 @@ export default function ExamLock({ id, startSwitches, children }: { id: string; 
             Enter the exam
           </h2>
           <ul className={s.rules}>
-            <li>The exam opens in full screen and stays there until you finish the mock drive.</li>
+            <li>The exam opens in full screen and stays there until you {k.finish}.</li>
             <li>
-              Switching tabs, opening another app or leaving full screen is counted. After {MAX_SWITCHES} times the exam ends and you can&apos;t take a mock drive
-              for {LOCK_HOURS} hours.{switches > 0 && ` Used so far: ${switches} of ${MAX_SWITCHES}.`}
+              Switching tabs, opening another app or leaving full screen is counted. After {MAX_SWITCHES} times the exam ends and {k.blocked}.{switches > 0 && ` Used so far: ${switches} of ${MAX_SWITCHES}.`}
             </li>
             <li>Copy, paste and right-click are turned off. Screenshots and screen recording aren&apos;t allowed, and your name is printed over the questions.</li>
             <li>Refreshing the page brings you back here. Your answers so far are kept, and the clock keeps running.</li>
@@ -196,12 +209,12 @@ export default function ExamLock({ id, startSwitches, children }: { id: string; 
         <div className={s.cover} role="alertdialog" aria-modal="true" aria-labelledby="away-title" aria-describedby="away-text">
           <div className={ui.panel}>
             <h2 id="away-title" className={ui.panelTitle}>
-              You left the exam{saving ? "" : `: ${switches} of ${MAX_SWITCHES}`}
+              You left the exam{saving || !leavePath ? "" : `: ${switches} of ${MAX_SWITCHES}`}
             </h2>
             <p id="away-text" className={`${s.lead} ${s.gap}`}>
               {!saving && last
-                ? `This is your last chance. Leave once more and the exam ends, and you can't take a mock drive for ${LOCK_HOURS} hours.`
-                : `Every switch is counted. After ${MAX_SWITCHES} the exam ends and you can't take a mock drive for ${LOCK_HOURS} hours.`}{" "}
+                ? `This is your last chance. Leave once more and the exam ends, and ${k.blocked}.`
+                : `Every switch is counted. After ${MAX_SWITCHES} the exam ends and ${k.blocked}.`}{" "}
               The clock is still running.
             </p>
             {error && <Notice kind="alert">{error}</Notice>}

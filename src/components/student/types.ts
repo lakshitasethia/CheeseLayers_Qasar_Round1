@@ -105,7 +105,7 @@ export type CompletedAttempt = AttemptBase & { report: (Partial<MockReport> & { 
 export type Attempt = InProgressAttempt | CompletedAttempt;
 
 // Skill quiz
-export type QuizStart = { attempt: { id: string; skill_slug: string; started_at: string }; generated: number; questions: AptitudeItem[] }; // generated = questions newly created by the LLM for this start
+export type QuizStart = { attempt: { id: string; skill_slug: string; started_at: string }; minutes: number; seconds_left: number; switches: number; generated: number; questions: AptitudeItem[] }; // generated = questions newly created by the LLM for this start
 export type QuizResult = {
   skill: string; score: number; max: number; pct: number; passed: boolean; evidenceId: string | null; skillsChanged: number;
   perQuestion: { id: string; correct: boolean }[];

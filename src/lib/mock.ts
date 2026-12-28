@@ -7,7 +7,7 @@ import { limitBucket } from "@/lib/accounts";
 import { auditUser } from "@/lib/audit";
 import { buildReport, codingMarks, drawAptitude, gradeAptitude, interviewMarks, isLate, pickFresh, ROUND_MINUTES,
   type AptitudeKey, type AptitudeResult, type CodingProblemResult, type InterviewResult, type MockReport } from "@/lib/engines/mock";
-import { ATTEMPT_HOURS, attemptEnds, blockedUntil, LOCK_HOURS, MAX_SWITCHES } from "@/lib/engines/mock-rules";
+import { ATTEMPT_HOURS, attemptEnds, blockedUntil, LOCK_HOURS, MAX_SWITCHES, QUIZ_MINUTES, QUIZ_PASS_PCT, QUIZ_QUESTIONS, QUIZ_RETRY_HOURS, quizEnds } from "@/lib/engines/mock-rules";
 import { getQuestionSecrets, getQuestionsForStudent, type StudentQuestion } from "@/lib/engines/questions";
 import { runCode, type Language, type TestCase } from "@/lib/judge0";
 import { generateJSON } from "@/lib/llm";
@@ -106,9 +106,9 @@ async function assertOpen(ctx: Ctx, a: { status: string; started_at: string }) {
 }
 
 // Switches are counted from the audit log, not the attempt row: saveState rewrites the whole report, so a count kept there could be lost.
-async function countSwitches(ctx: Ctx, id: string) {
+async function countSwitches(ctx: Ctx, id: string, action: "mock_left" | "quiz_left" = "mock_left") {
   const { count, error } = await admin().from("audit_log").select("id", { count: "exact", head: true })
-    .eq("college_id", ctx.collegeId).eq("action", "mock_left").eq("entity_id", id);
+    .eq("college_id", ctx.collegeId).eq("action", action).eq("entity_id", id);
   if (error) throw new AppError(500, "Could not count exam exits", error.message);
   return count ?? 0;
 }
@@ -289,10 +289,9 @@ export async function completeMock(ctx: Ctx, id: string) {
 // ── skill quizzes ────────────────────────────────────────────────────
 const APT_TOPIC: Record<string, string> = { "aptitude-quant": "quant", "aptitude-logical": "logical", "aptitude-verbal": "verbal" };
 const GenQuiz = z.object({ questions: z.array(z.object({ question: z.string().min(10), options: z.array(z.string().min(1)).length(4),
-  answerIndex: z.number().int().min(0).max(3), explanation: z.string().min(5), difficulty: z.number().int().min(1).max(3), subtopic: z.string().min(2) })).min(10).max(20) });
-
-const QUIZ_PASS_PCT = 70;
-const RETRY_HOURS = 24;
+  answerIndex: z.number().int().min(0).max(3), explanation: z.string().min(5), difficulty: z.number().int().min(1).max(3), subtopic: z.string().min(2) })).min(QUIZ_QUESTIONS).max(30) });
+const BANK_MAX = 60; // per skill; after this, retakes reuse questions
+const SUBMIT_GRACE_MS = 60_000; // the automatic submit at 0:00 needs time to arrive
 
 /** Only the quiz verifies a skill, so a failed one can't be retried straight away. Checked on start and on submit (several could be open at once). */
 async function refuseEarlyRetry(studentId: string, slug: string) {
@@ -300,59 +299,123 @@ async function refuseEarlyRetry(studentId: string, slug: string) {
     .eq("status", "submitted").order("submitted_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new AppError(500, "Could not check earlier quizzes", error.message);
   if (!data || Math.round((100 * Number(data.score)) / Number(data.max)) >= QUIZ_PASS_PCT) return;
-  const wait = Math.ceil((Date.parse(data.submitted_at as string) + RETRY_HOURS * 3_600_000 - Date.now()) / 1000);
+  const wait = Math.ceil((Date.parse(data.submitted_at as string) + QUIZ_RETRY_HOURS * 3_600_000 - Date.now()) / 1000);
   if (wait > 0) throw new AppError(429, `You can retake this quiz in ${wait > 3600 ? `${Math.ceil(wait / 3600)} hours` : `${Math.ceil(wait / 60)} minutes`}. Use the time to revise.`, { retryAfter: wait });
 }
 
-/** 10 MCQs for a skill: reuse ≥ 10 bank questions, else ONE LLM call creates 15 (stored approved, content.generated=true for officer review). */
+type OpenQuiz = { id: string; skill_slug: string; started_at: string; question_ids: string[] };
+
+/** End a quiz with no marks (time ran out, or the student left too often). The retake wait counts from `at`. */
+async function closeQuiz(q: OpenQuiz, at: number) {
+  const { data, error } = await admin().from("quiz_attempts").update({ score: 0, max: q.question_ids.length, status: "submitted", submitted_at: new Date(at).toISOString() })
+    .eq("id", q.id).eq("status", "in_progress").select("id");
+  if (error) throw new AppError(500, "Could not end the quiz", error.message);
+  return data.length > 0;
+}
+
+async function quizPayload(ctx: Ctx, q: OpenQuiz, generated: number) {
+  const [qs, switches] = await Promise.all([getQuestionsForStudent(admin(), q.question_ids), countSwitches(ctx, q.id, "quiz_left")]);
+  return { attempt: { id: q.id, skill_slug: q.skill_slug, started_at: q.started_at }, minutes: QUIZ_MINUTES,
+    seconds_left: Math.max(0, Math.round((quizEnds(q.started_at) - Date.now()) / 1000)), switches, generated,
+    questions: q.question_ids.map((id) => qs.find((x) => x.id === id)).filter((x): x is StudentQuestion => !!x).map(asItem) };
+}
+
+/**
+ * 15 MCQs for a skill, preferring ones this student hasn't seen. When fewer than 15 are left, ONE LLM call writes 20 more (stored approved,
+ * content.generated=true for officer review). A running attempt is returned as is.
+ */
 export async function startQuiz(ctx: Ctx, slug: string) {
   const skill = getStaticData().skills.find((s) => s.slug === slug);
   if (!skill) throw new AppError(400, `Unknown skill "${slug}"`);
-  await refuseEarlyRetry(ctx.userId, slug);
   const db = admin();
+  const { data: past, error: pErr } = await db.from("quiz_attempts").select("id, skill_slug, started_at, question_ids, status").eq("student_id", ctx.userId).eq("skill_slug", slug)
+    .order("started_at", { ascending: false }).returns<(OpenQuiz & { status: string })[]>();
+  if (pErr) throw new AppError(500, "Could not load earlier quizzes", pErr.message);
+  const open = past.filter((q) => q.status === "in_progress");
+  const running = open.find((q) => quizEnds(q.started_at) > Date.now());
+  for (const q of open) if (q !== running) await closeQuiz(q, Math.min(Date.now(), quizEnds(q.started_at)));
+  if (running) return quizPayload(ctx, running, 0);
+  await refuseEarlyRetry(ctx.userId, slug);
+
   const topic = APT_TOPIC[slug] ?? slug;
-  const load = () => db.from("questions").select("id").eq("type", "aptitude").eq("approved", true).eq("topic", topic)
-    .or(`college_id.is.null,college_id.eq.${ctx.collegeId}`);
-  let { data: bank } = await load();
+  const load = async () => {
+    const { data, error } = await db.from("questions").select("id, content").eq("type", "aptitude").eq("approved", true).eq("topic", topic)
+      .or(`college_id.is.null,college_id.eq.${ctx.collegeId}`);
+    if (error) throw new AppError(500, "Could not load questions", error.message);
+    return data as { id: string; content: { question: string } }[];
+  };
+  const seen = new Set(past.flatMap((q) => q.question_ids));
+  let bank = await load();
   let generated = 0;
-  if ((bank?.length ?? 0) < 10) {
-    const out = await generateJSON({
-      rateLimit: { bucket: "llm:quiz-generate", who: ctx.userId },
-      system: "You write multiple-choice questions that test practical, job-relevant knowledge of one technical skill for Indian engineering students. "
-        + "Exactly one correct option; plausible distractors; no trick questions; no 'all of the above'.",
-      prompt: `Skill: ${skill.name} (${skill.slug}). Write 15 questions, difficulty mix 5×1, 7×2, 3×3. subtopic = a short kebab-case area of the skill.`,
-      schema: GenQuiz,
-      temperature: 0.4,
-    });
-    const rows = out.questions.map((q, i) => ({ id: crypto.randomUUID(), q, i }));
-    const { error } = await db.from("questions").insert(rows.map(({ id, q, i }) => ({ id, college_id: null, approved: true, type: "aptitude", topic: slug,
-      difficulty: q.difficulty, content: { id: `gen-${slug}-${Date.now().toString(36)}-${i + 1}`, topic: slug, subtopic: q.subtopic, difficulty: q.difficulty,
-        question: q.question, options: q.options, generated: true } })));
-    if (error) throw new AppError(500, "Could not store generated questions", error.message);
-    const { error: sErr } = await db.from("question_secrets").insert(rows.map(({ id, q }) => ({ question_id: id, college_id: null,
-      answer: { answerIndex: q.answerIndex, explanation: q.explanation } })));
-    if (sErr) throw new AppError(500, "Could not store answer keys", sErr.message);
-    generated = rows.length;
-    ({ data: bank } = await load());
+  if (!APT_TOPIC[slug] && bank.length < BANK_MAX && bank.filter((q) => !seen.has(q.id)).length < QUIZ_QUESTIONS) {
+    try {
+      generated = await writeQuestions(ctx, skill, bank.map((q) => q.content.question));
+      bank = await load();
+    } catch (e) {
+      if (bank.length < QUIZ_QUESTIONS) throw e; // nothing to fall back on
+      console.error("[quiz] could not write new questions; reusing seen ones", e);
+    }
   }
-  const { data: prev } = await db.from("quiz_attempts").select("question_ids").eq("student_id", ctx.userId).eq("skill_slug", slug)
-    .order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const ids = pickFresh((bank ?? []).map((q) => ({ id: q.id as string })), 10, new Set(prev?.question_ids ?? [])).map((q) => q.id);
+  const ids = pickFresh(bank, QUIZ_QUESTIONS, seen).map((q) => q.id);
+  if (ids.length < QUIZ_QUESTIONS) throw new AppError(409, `Not enough questions for ${skill.name} yet. Try again in a minute.`);
   const { data: attempt, error } = await db.from("quiz_attempts").insert({ college_id: ctx.collegeId, student_id: ctx.userId, skill_slug: slug, question_ids: ids })
-    .select("id, skill_slug, started_at").single();
+    .select("id, skill_slug, started_at, question_ids").single<OpenQuiz>();
   if (error) throw new AppError(500, "Could not start quiz", error.message);
-  const qs = await getQuestionsForStudent(db, ids);
   await auditUser(ctx, "quiz_started", "quiz_attempts", attempt.id, { skill: slug, generated });
-  return { attempt, generated, questions: ids.map((id) => qs.find((q) => q.id === id)!).map(asItem) };
+  return quizPayload(ctx, attempt, generated);
+}
+
+/** One LLM call → new approved questions for a skill. Returns how many. */
+async function writeQuestions(ctx: Ctx, skill: { slug: string; name: string }, existing: string[]) {
+  const db = admin();
+  const { slug } = skill;
+  const out = await generateJSON({
+    rateLimit: { bucket: "llm:quiz-generate", who: ctx.userId },
+    system: "You write multiple-choice questions that test practical, job-relevant knowledge of one technical skill for Indian engineering students. "
+      + "Exactly one correct option; plausible distractors; no trick questions; no 'all of the above'.",
+    // The existing questions also make the prompt (and so the LLM cache key) different for each batch.
+    prompt: `Skill: ${skill.name} (${slug}). Write 20 questions, difficulty mix 6×1, 10×2, 4×3. subtopic = a short kebab-case area of the skill.`
+      + (existing.length ? `\nDon't repeat or reword any of these:\n${existing.map((q) => `- ${q}`).join("\n")}` : ""),
+    schema: GenQuiz,
+    temperature: 0.4,
+  });
+  const rows = out.questions.map((q, i) => ({ id: crypto.randomUUID(), q, i }));
+  const { error } = await db.from("questions").insert(rows.map(({ id, q, i }) => ({ id, college_id: null, approved: true, type: "aptitude", topic: slug,
+    difficulty: q.difficulty, content: { id: `gen-${slug}-${Date.now().toString(36)}-${i + 1}`, topic: slug, subtopic: q.subtopic, difficulty: q.difficulty,
+      question: q.question, options: q.options, generated: true } })));
+  if (error) throw new AppError(500, "Could not store generated questions", error.message);
+  const { error: sErr } = await db.from("question_secrets").insert(rows.map(({ id, q }) => ({ question_id: id, college_id: null,
+    answer: { answerIndex: q.answerIndex, explanation: q.explanation } })));
+  if (sErr) throw new AppError(500, "Could not store answer keys", sErr.message);
+  return rows.length;
+}
+
+/** The student left the quiz. At MAX_SWITCHES it ends with no marks, so this skill's quiz is closed for QUIZ_RETRY_HOURS. */
+export async function recordQuizSwitch(ctx: Ctx, id: string) {
+  if (!z.uuid().safeParse(id).success) throw new AppError(404, "Quiz not found");
+  const { data: q } = await ctx.db.from("quiz_attempts").select("id, skill_slug, started_at, question_ids, status").eq("id", id).eq("student_id", ctx.userId)
+    .maybeSingle<OpenQuiz & { status: string }>();
+  if (!q) throw new AppError(404, "Quiz not found");
+  if (q.status !== "in_progress") throw new AppError(409, "This quiz has ended");
+  await auditUser(ctx, "quiz_left", "quiz_attempts", id, { skill: q.skill_slug });
+  const switches = await countSwitches(ctx, id, "quiz_left");
+  if (switches < MAX_SWITCHES) return { switches, blockedUntil: null };
+  const now = Date.now();
+  if (await closeQuiz(q, now)) await auditUser(ctx, "quiz_locked", "quiz_attempts", id, { skill: q.skill_slug, switches });
+  return { switches, blockedUntil: new Date(now + QUIZ_RETRY_HOURS * 3_600_000).toISOString() };
 }
 
 /** Grade; ≥ 70% → 'quiz' evidence (meta.skillScores) → recompute. Returns correctness per question, never the key. */
 export async function submitQuiz(ctx: Ctx, id: string, answers: Record<string, number>) {
   if (!z.uuid().safeParse(id).success) throw new AppError(404, "Quiz not found");
-  const { data: qa } = await ctx.db.from("quiz_attempts").select("id, college_id, student_id, skill_slug, question_ids, status").eq("id", id).eq("student_id", ctx.userId).maybeSingle();
+  const { data: qa } = await ctx.db.from("quiz_attempts").select("id, college_id, student_id, skill_slug, question_ids, status, started_at").eq("id", id).eq("student_id", ctx.userId).maybeSingle();
   if (!qa) throw new AppError(404, "Quiz not found");
   if (qa.status !== "in_progress") throw new AppError(409, "Quiz already submitted");
   await refuseEarlyRetry(ctx.userId, qa.skill_slug);
+  if (Date.now() > quizEnds(qa.started_at) + SUBMIT_GRACE_MS) {
+    await closeQuiz(qa, quizEnds(qa.started_at));
+    throw new AppError(409, `Time ran out before your answers arrived, so this quiz wasn't graded. You can retake it ${QUIZ_RETRY_HOURS} hours after it ended.`);
+  }
   const secrets = await getQuestionSecrets(qa.question_ids);
   const correct = (qa.question_ids as string[]).map((q) => answers[q] === Number(secrets.get(q)?.answerIndex));
   const score = correct.filter(Boolean).length;

@@ -3,7 +3,7 @@
 import rolesJson from "../../../data/roles.json";
 import { SKILLS as TAXONOMY } from "@/components/student/labels";
 import type { Drive, Evidence, Match, Me, MockSummary, Notification, SkillView, Source, Student } from "@/components/student/types";
-import { attemptEnds, blockedUntil, MAX_SWITCHES } from "@/lib/engines/mock-rules";
+import { attemptEnds, blockedUntil, MAX_SWITCHES, QUIZ_MINUTES, QUIZ_RETRY_HOURS } from "@/lib/engines/mock-rules";
 import * as D from "./data";
 
 export class PreviewError {
@@ -24,7 +24,7 @@ type Mock = MockSummary & {
 };
 type State = {
   student: Student; sources: Source[]; skills: SkillView[]; evidence: (Evidence & { source: string })[]; drives: Drive[]; notifications: Notification[];
-  mocks: Mock[]; quizzes: Record<string, { skill: string; ids: string[]; done: boolean }>; shares: { companyId: string; company: string; granted: boolean; updatedAt: string }[];
+  mocks: Mock[]; quizzes: Record<string, { skill: string; ids: string[]; done: boolean; switches: number }>; shares: { companyId: string; company: string; granted: boolean; updatedAt: string }[];
   codes: Record<string, string>;
   editAccess?: { status: "pending" | "allowed" | "used"; reason: string; requested_at: string };
 };
@@ -396,8 +396,13 @@ export async function previewApi(method: string, rawPath: string, body: unknown)
     if (!taxon(slug)) fail(400, `Unknown skill "${slug}"`);
     const bank = D.QUIZZES[slug] ?? fail(409, `Preview mode has quiz questions for SQL and Docker only. The real backend draws or generates questions for ${taxon(slug)!.name}.`);
     const id = uid();
-    s.quizzes[id] = { skill: slug, ids: bank.map((x) => x.id), done: false };
-    return done({ attempt: { id, skill_slug: slug, started_at: now() }, generated: 0, questions: bank.map((x) => ({ ...omit(x, "answer"), ref: x.id })) });
+    s.quizzes[id] = { skill: slug, ids: bank.map((x) => x.id), done: false, switches: 0 };
+    return done({ attempt: { id, skill_slug: slug, started_at: now() }, minutes: QUIZ_MINUTES, seconds_left: QUIZ_MINUTES * 60, switches: 0, generated: 0, questions: bank.map((x) => ({ ...omit(x, "answer"), ref: x.id })) });
+  }
+  if (method === "POST" && (r = m(/^\/students\/me\/quiz\/([^/]+)\/switch$/))) {
+    const qa = s.quizzes[r[1]] ?? fail(404, "Quiz not found");
+    if (++qa.switches >= MAX_SWITCHES) qa.done = true;
+    return done({ switches: qa.switches, blockedUntil: qa.done ? new Date(Date.now() + QUIZ_RETRY_HOURS * 3_600_000).toISOString() : null });
   }
   if (method === "POST" && (r = m(/^\/students\/me\/quiz\/([^/]+)\/submit$/))) {
     const qa = s.quizzes[r[1]] ?? fail(404, "Quiz not found");

@@ -1585,7 +1585,7 @@ const Body = z.object({ answers: z.record(z.uuid(), z.number().int().min(0).max(
 **Auth:** student  
 **Source:** `src/app/api/students/me/quiz/start/route.ts`
 
-10-question skill quiz for re-verification (≥ 70% → quiz evidence).
+15-question, 10-minute skill quiz (≥ 70% verifies the skill). Returns the running attempt if there is one. `POST /api/students/me/quiz/{id}/switch` records each time the student leaves; the 5th ends the quiz with no marks and closes it for 24 hours.
 
 **Request schema**
 

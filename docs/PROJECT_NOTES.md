@@ -179,7 +179,7 @@ flowchart LR
 
 ### Q1. What creates the quiz and mock questions? Are they different each time?
 
-- **Skill quiz:** 10 questions from saved ones. If a skill has fewer than 10, **Gemini writes 15 once** and all students share them.
+- **Skill quiz:** 15 questions in 10 minutes, in the same exam mode as the mock drive. Questions come from saved ones the student hasn't seen; when fewer than 15 are left, **Gemini writes 20 more** and all students share them.
 - **Mock drive:** 30 aptitude (from 150), 2 coding (from 12) and 5 interview questions (from 120, 15 per role).
 - **Different each time?** Partly. Questions are random and avoid the **previous attempt only**.
 - **Is there a count of unique attempts?** No. In practice:
