@@ -291,10 +291,24 @@ const APT_TOPIC: Record<string, string> = { "aptitude-quant": "quant", "aptitude
 const GenQuiz = z.object({ questions: z.array(z.object({ question: z.string().min(10), options: z.array(z.string().min(1)).length(4),
   answerIndex: z.number().int().min(0).max(3), explanation: z.string().min(5), difficulty: z.number().int().min(1).max(3), subtopic: z.string().min(2) })).min(10).max(20) });
 
+const QUIZ_PASS_PCT = 70;
+const RETRY_HOURS = 24;
+
+/** Only the quiz verifies a skill, so a failed one can't be retried straight away. Checked on start and on submit (several could be open at once). */
+async function refuseEarlyRetry(studentId: string, slug: string) {
+  const { data, error } = await admin().from("quiz_attempts").select("score, max, submitted_at").eq("student_id", studentId).eq("skill_slug", slug)
+    .eq("status", "submitted").order("submitted_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new AppError(500, "Could not check earlier quizzes", error.message);
+  if (!data || Math.round((100 * Number(data.score)) / Number(data.max)) >= QUIZ_PASS_PCT) return;
+  const wait = Math.ceil((Date.parse(data.submitted_at as string) + RETRY_HOURS * 3_600_000 - Date.now()) / 1000);
+  if (wait > 0) throw new AppError(429, `You can retake this quiz in ${wait > 3600 ? `${Math.ceil(wait / 3600)} hours` : `${Math.ceil(wait / 60)} minutes`}. Use the time to revise.`, { retryAfter: wait });
+}
+
 /** 10 MCQs for a skill: reuse ≥ 10 bank questions, else ONE LLM call creates 15 (stored approved, content.generated=true for officer review). */
 export async function startQuiz(ctx: Ctx, slug: string) {
   const skill = getStaticData().skills.find((s) => s.slug === slug);
   if (!skill) throw new AppError(400, `Unknown skill "${slug}"`);
+  await refuseEarlyRetry(ctx.userId, slug);
   const db = admin();
   const topic = APT_TOPIC[slug] ?? slug;
   const load = () => db.from("questions").select("id").eq("type", "aptitude").eq("approved", true).eq("topic", topic)
@@ -338,13 +352,14 @@ export async function submitQuiz(ctx: Ctx, id: string, answers: Record<string, n
   const { data: qa } = await ctx.db.from("quiz_attempts").select("id, college_id, student_id, skill_slug, question_ids, status").eq("id", id).eq("student_id", ctx.userId).maybeSingle();
   if (!qa) throw new AppError(404, "Quiz not found");
   if (qa.status !== "in_progress") throw new AppError(409, "Quiz already submitted");
+  await refuseEarlyRetry(ctx.userId, qa.skill_slug);
   const secrets = await getQuestionSecrets(qa.question_ids);
   const correct = (qa.question_ids as string[]).map((q) => answers[q] === Number(secrets.get(q)?.answerIndex));
   const score = correct.filter(Boolean).length;
   const pct = Math.round((100 * score) / qa.question_ids.length);
   const db = admin();
   let evidenceId: string | null = null;
-  if (pct >= 70) {
+  if (pct >= QUIZ_PASS_PCT) {
     const { data: ev, error } = await db.from("evidence").insert({ college_id: qa.college_id, student_id: qa.student_id, source_id: null, type: "quiz",
       title: `Skill quiz: ${qa.skill_slug} (${pct}%)`, url: null, observed_at: new Date().toISOString(),
       meta: { attempt_id: qa.id, skill: qa.skill_slug, score: pct, skillScores: { [qa.skill_slug]: pct } } }).select("id").single();
@@ -358,6 +373,6 @@ export async function submitQuiz(ctx: Ctx, id: string, answers: Record<string, n
   if (evidenceId) await restoreSkills(qa.student_id, [qa.skill_slug]);
   const skills = evidenceId ? await onEvidenceChanged(qa.student_id, `quiz passed (${qa.skill_slug} ${pct}%)`) : null;
   await auditUser(ctx, "quiz_submitted", "quiz_attempts", id, { skill: qa.skill_slug, pct, evidence_id: evidenceId });
-  return { skill: qa.skill_slug, score, max: qa.question_ids.length, pct, passed: pct >= 70, evidenceId, skillsChanged: skills?.changed ?? 0,
+  return { skill: qa.skill_slug, score, max: qa.question_ids.length, pct, passed: pct >= QUIZ_PASS_PCT, evidenceId, skillsChanged: skills?.changed ?? 0,
     perQuestion: (qa.question_ids as string[]).map((q, i) => ({ id: q, correct: correct[i] })) };
 }

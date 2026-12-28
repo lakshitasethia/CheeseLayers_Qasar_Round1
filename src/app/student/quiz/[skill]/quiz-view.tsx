@@ -57,7 +57,7 @@ export default function QuizView() {
     <>
       <PageHeader
         title={`${name} quiz`}
-        lede="Ten questions, graded on the server. A score of 70% or more is added to your profile as evidence for this skill."
+        lede="Ten questions, graded on the server. Score 70% or more to verify this skill for 12 months."
         actions={
           <Link href="/student/skills" className={`${ui.btn} ${ui.ghost}`}>
             Back to skills
@@ -68,7 +68,7 @@ export default function QuizView() {
 
       {!quiz && (
         <div className={ui.panel}>
-          <p className={s.lead}>Answer at your own pace. You can retake it later; you&apos;ll get different questions where the bank allows.</p>
+          <p className={s.lead}>Answer at your own pace. If you score below 70%, you can try again after 24 hours, with different questions where the bank allows.</p>
           <button type="button" className={`${ui.btn} ${ui.primary} ${s.gap}`} onClick={start} disabled={busy}>
             {busy ? "Preparing questions…" : "Start the quiz"}
           </button>
@@ -82,16 +82,13 @@ export default function QuizView() {
           </p>
           <p>
             {result.passed
-              ? `Passed. The quiz is now evidence for ${name}${result.skillsChanged ? " and your skill profile has been updated" : ""}.`
-              : `Below 70%, so it doesn't count as evidence yet. Review the questions you missed and try again.`}
+              ? `Passed. ${name} is now verified on your skill profile.`
+              : `Below 70%, so ${name} isn't verified yet. Review the questions you missed; you can try again in 24 hours.`}
           </p>
           <div className={ui.row}>
             <Link href="/student/skills" className={`${ui.btn} ${ui.primary}`}>
               See my skill profile
             </Link>
-            <button type="button" className={`${ui.btn} ${ui.ghost}`} onClick={start} disabled={busy}>
-              Retake
-            </button>
           </div>
         </div>
       )}
