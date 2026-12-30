@@ -50,6 +50,12 @@ export const Building = (p: IconProps) => (
   </Svg>
 );
 
+export const Mail = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 5.5h18v13H3zM3.5 6l8.5 7 8.5-7" />
+  </Svg>
+);
+
 export const Code = (p: IconProps) => (
   <Svg {...p}>
     <path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14" />

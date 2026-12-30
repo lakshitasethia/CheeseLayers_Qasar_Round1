@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { createContext, Suspense, useContext, type ReactNode } from "react";
 import { useApi } from "@/components/api-client";
 import { Logo } from "@/components/brand";
-import { Alert, BadgeCheck, Briefcase, Building, FileText, Home, Layers, Scale, ShieldCheck, Target, User, UserCheck } from "@/components/icons";
+import { Alert, BadgeCheck, Briefcase, Building, FileText, Home, Layers, Mail, Scale, ShieldCheck, Target, User, UserCheck } from "@/components/icons";
 import { LogoutButton, Notifications, SidebarToggle, useSidebar } from "@/components/student/shell";
 import { initials } from "@/components/student/labels";
 import type { Me } from "@/components/student/types";
@@ -23,6 +23,7 @@ const NAV = [
   { href: "/officer/evidence", label: "Evidence checks", icon: UserCheck, ready: true },
   { href: "/officer/drives", label: "Drives", icon: Briefcase, ready: true },
   { href: "/officer/companies", label: "Companies and JDs", icon: Building, ready: true },
+  { href: "/officer/mail", label: "Email companies", icon: Mail, ready: true, deciders: true },
   { href: "/officer/students", label: "Students", icon: User, ready: true },
   { href: "/officer/market", label: "Skill gaps", icon: Target, ready: true },
   { href: "/officer/risk", label: "At-risk students", icon: Alert, ready: true },

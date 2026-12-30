@@ -185,7 +185,7 @@ const screens: [string, string, [string, string, number?][]][] = [
   ["Officer", "Industry skill-gap profiler (A3)", [["POST", "/api/officer/market/scan"], ["POST", "/api/officer/market/refresh"]]],
   ["Officer", "Workshops + before/after (A4)", [["GET", "/api/officer/workshops"], ["POST", "/api/officer/workshops"]]],
   ["Officer", "At-risk students / forecast (A5)", [["POST", "/api/officer/risk/run"], ["GET", "/api/officer/risk"], ["GET", "/api/officer/risk/model"], ["POST", "/api/officer/students/:id/mentor"], ["GET", "/api/officer/export/at-risk.xlsx", 15]]],
-  ["Officer", "Companies DB + invites tracking (A6)", [["GET", "/api/officer/companies"], ["POST", "/api/officer/companies"], ["GET", "/api/officer/invites", 16], ["POST", "/api/officer/invites/send", 16], ["GET", "/api/officer/email-templates", 16], ["POST", "/api/officer/email-templates", 16], ["POST", "/api/officer/recruiters/invite"]]],
+  ["Officer", "Companies DB + invites tracking (A6)", [["GET", "/api/officer/companies"], ["POST", "/api/officer/companies"], ["PATCH", "/api/officer/companies/:id"], ["GET", "/api/officer/invites", 16], ["POST", "/api/officer/invites/send", 16], ["GET", "/api/officer/email-templates", 16], ["POST", "/api/officer/email-templates", 16], ["POST", "/api/officer/recruiters/invite"]]],
   ["Officer", "Smart invite link / slot picker (A7)", [["GET", "/api/public/invites/:token", 16], ["POST", "/api/public/invites/:token/respond", 16]]],
   ["Officer", "Parse reply (A8)", [["POST", "/api/officer/invites/parse-reply", 16], ["POST", "/api/officer/invites/:id/apply-reply", 16]]],
   ["Officer", "JD upload + extraction, company-vs-batch match (A9, A10)", [["POST", "/api/officer/jds"], ["GET", "/api/officer/jds/:id/batch-match"]]],

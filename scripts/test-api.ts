@@ -916,6 +916,12 @@ async function main() {
     const co2 = await api("officer@sie.demo", "POST", "/api/officer/companies", { name: coName.toUpperCase() });
     check("POST /api/officer/companies: adds a typed name; same name in other case → same company; coordinator → 403", co1.status === 201 && co1.body.data.name === coName
       && co2.status === 200 && co2.body.data.id === co1.body.data.id && (await api("coord.cse@sie.demo", "POST", "/api/officer/companies", { name: coName })).status === 403, co1.body);
+    const coPath = `/api/officer/companies/${co1.body.data.id}`;
+    const coEdit = await api("officer@sie.demo", "PATCH", coPath, { contact_name: "Asha", contact_email: "hr@acme.invalid" });
+    check("PATCH /api/officer/companies/:id: saves the contact; bad email → 400, other college → 404, coordinator → 403", coEdit.status === 200 && coEdit.body.data.contact_email === "hr@acme.invalid"
+      && (await api("officer@sie.demo", "PATCH", coPath, { contact_name: null, contact_email: "nope" })).status === 400
+      && (await api("officer@wit.demo", "PATCH", coPath, { contact_name: null, contact_email: "x@acme.invalid" })).status === 404
+      && (await api("coord.cse@sie.demo", "PATCH", coPath, { contact_name: null, contact_email: "x@acme.invalid" })).status === 403, coEdit.body);
     const st = await api("officer@sie.demo", "GET", "/api/officer/students?batch=2027&branch=cse&page=2&page_size=10");
     check("GET /api/officer/students: filters + pagination", st.status === 200 && st.body.data.page === 2 && st.body.data.items.length === 10 && st.body.data.total > 20
       && st.body.data.items.every((x: { batch: number; branch: string }) => x.batch === 2027 && x.branch === "CSE"), st.body.data?.total);
