@@ -10,18 +10,24 @@ const Query = z.object({
 
 /**
  * Students of my college (dept_coord: own department), filtered by batch / branch / name-or-roll search, paginated.
- * edit_request = the student is waiting for one-time access to their on-file details (officers and admins only: they decide it).
+ * edit_request = the student is waiting for one-time access to their on-file details (whoever sees the student may decide it).
  */
 export const GET = withHandler(async (req: Request) => {
-  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff", "dept_coord");
+  const ctx = await getCollegeContext("officer", "college_admin", "dept_coord");
   const p = Query.parse(Object.fromEntries(new URL(req.url).searchParams));
-  const { data: asks, error: aErr } = ["dept_coord", "tpo_staff"].includes(ctx.role) ? { data: [], error: null } : await ctx.db.from("approvals")
+  const { data: asks, error: aErr } = await ctx.db.from("approvals")
     .select("payload, created_at").eq("type", "profile_edit").eq("status", "pending");
   if (aErr) throw new AppError(500, "Could not load edit requests", aErr.message);
   const waiting = new Map(asks.map((a) => {
     const { student_id, reason } = a.payload as { student_id: string; reason: string };
     return [student_id, { reason, requested_at: a.created_at as string }];
   }));
+  if (waiting.size) { // count only students the caller may see (HOD: own department)
+    const { data: mine, error: mErr } = await ctx.db.from("students").select("id").in("id", [...waiting.keys()]);
+    if (mErr) throw new AppError(500, "Could not load edit requests", mErr.message);
+    const ok = new Set(mine.map((m) => m.id as string));
+    for (const id of waiting.keys()) if (!ok.has(id)) waiting.delete(id);
+  }
   let query = ctx.db.from("students").select("id, full_name, roll_no, branch, batch, cgpa, active_backlogs, outcome, ctc_lpa, target_role, academics_verified, mentor_id",
     { count: "exact" });
   if (p.batch) query = query.eq("batch", p.batch);

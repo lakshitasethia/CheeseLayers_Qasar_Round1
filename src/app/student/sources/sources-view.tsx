@@ -604,7 +604,7 @@ function UploadCard({ source, onChange }: { source?: Source; onChange: () => voi
     setMsg(null);
     try {
       await api("/api/students/me/evidence/upload", { method: "POST", body: fd });
-      setMsg({ kind: "success", text: "Uploaded. Your department coordinator has been asked to sign it off." });
+      setMsg({ kind: "success", text: "Uploaded. Your department's HOD has been asked to sign it off." });
       setFile(null);
       setTitle("");
       setSkills([]);

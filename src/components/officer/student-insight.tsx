@@ -13,7 +13,7 @@ import type { MockAttempt } from "./types";
 const pctOf = (s: number | null, m: number | null) => (s !== null && m ? Math.round((100 * s) / m) : null);
 
 export default function StudentInsight({ studentId, mentorId, onChange }: { studentId: string; mentorId?: string | null; onChange?: () => void }) {
-  const { me, canDecide } = useStaff();
+  const { me } = useStaff();
   const skills = useApi<SkillGroups>(`/api/officer/students/${studentId}/skills`);
   const mocks = useApi<{ attempts: MockAttempt[] }>(`/api/officer/mock/reports/${studentId}`);
   const [mentor, setMentor] = useState(mentorId ?? null);
@@ -39,19 +39,17 @@ export default function StudentInsight({ studentId, mentorId, onChange }: { stud
 
   return (
     <>
-      {canDecide && (
-        <div className={kit.decide} style={{ marginTop: 20 }}>
-          <p className={kit.muted} style={{ fontSize: 14 }}>
-            {mine ? "You are this student's mentor." : mentor ? "Another staff member mentors this student." : "No mentor assigned yet."}
-          </p>
-          <div className={kit.decideRow}>
-            <button type="button" className={`${ui.btn} ${mine ? ui.ghost : ui.primary} ${ui.small}`} onClick={toggleMentor} disabled={busy}>
-              {busy ? "Saving…" : mine ? "Stop mentoring" : mentor ? "Take over as mentor" : "Become their mentor"}
-            </button>
-          </div>
-          {error && <Notice kind="alert">{error}</Notice>}
+      <div className={kit.decide} style={{ marginTop: 20 }}>
+        <p className={kit.muted} style={{ fontSize: 14 }}>
+          {mine ? "You are this student's mentor." : mentor ? "Another staff member mentors this student." : "No mentor assigned yet."}
+        </p>
+        <div className={kit.decideRow}>
+          <button type="button" className={`${ui.btn} ${mine ? ui.ghost : ui.primary} ${ui.small}`} onClick={toggleMentor} disabled={busy}>
+            {busy ? "Saving…" : mine ? "Stop mentoring" : mentor ? "Take over as mentor" : "Become their mentor"}
+          </button>
         </div>
-      )}
+        {error && <Notice kind="alert">{error}</Notice>}
+      </div>
 
       <h3 className={kit.panelSub}>Mock drives</h3>
       <Loader q={mocks} label="Loading mock drives…">

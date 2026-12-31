@@ -56,7 +56,7 @@ export function approvalSummary(a: Approval): string {
       return `${n} group${n === 1 ? "" : "s"} selected at a noticeably lower rate`;
     }
     case "eligibility_override":
-      return str(p.reason) ?? "A coordinator asked for an exception";
+      return str(p.reason) ?? "An HOD asked for an exception";
     case "slot_allocation":
       return [str(p.slot) ? DATE_TIME.format(new Date(String(p.slot))) : null, str(p.venue)].filter(Boolean).join(", ");
     default:

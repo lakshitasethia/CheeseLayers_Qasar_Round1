@@ -11,7 +11,7 @@ import type { AuditEntry } from "@/components/officer/types";
 import { Loader, Notice, PageHeader, ui } from "@/components/student/ui";
 
 type Who = "decisions" | "user" | "agent" | "all";
-const ROLE_LABEL: Record<string, string> = { student: "student", officer: "T&P officer", tpo_staff: "T&P staff", college_admin: "college admin", dept_coord: "department coordinator", recruiter: "recruiter" };
+const ROLE_LABEL: Record<string, string> = { student: "student", officer: "T&P officer", college_admin: "college admin", dept_coord: "department HOD", recruiter: "recruiter" };
 const TIME = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 
 const ENTITY_LABEL: Record<string, string> = {

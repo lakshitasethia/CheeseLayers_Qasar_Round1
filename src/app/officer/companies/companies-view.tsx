@@ -105,12 +105,12 @@ export default function CompaniesView() {
 }
 
 function CompanyDetail({ c, drives, panel, setPanel }: { c: CompanyRow; drives: DriveRow[]; panel: Panel; setPanel: (p: Panel) => void }) {
-  const { canDecide, canPrepare } = useStaff();
+  const { canDecide } = useStaff();
   return (
     <>
       <div className={kit.decideRow} style={{ marginTop: 16 }}>
         {(["about", "jd", "invite"] as Panel[])
-          .filter((p) => (p === "invite" ? canDecide : p === "jd" ? canPrepare : true))
+          .filter((p) => canDecide || p === "about")
           .map((p) => (
             <button key={p} type="button" className={`${ui.btn} ${p === panel ? ui.primary : ui.ghost} ${ui.small}`} onClick={() => setPanel(p)}>
               {p === "about" ? "Drives" : p === "jd" ? "Add a job description" : "Invite their recruiter"}

@@ -2,21 +2,20 @@ import { z } from "zod";
 import { AppError, getCollegeContext, ok, parseBody, withHandler } from "@/lib/api";
 import { auditUser } from "@/lib/audit";
 import { forgetCollege } from "@/lib/cache";
-import { requireDraftForStaff } from "@/lib/drives";
 import { RuleSchema } from "@/lib/engines/eligibility";
 
 const Body = z.object({ rule: RuleSchema });
 
 async function loadDrive(ctx: Awaited<ReturnType<typeof getCollegeContext>>, id: string) {
   if (!z.uuid().safeParse(id).success) throw new AppError(404, "Drive not found");
-  const { data } = await ctx.db.from("drives").select("id, title, status, active_rule_id").eq("id", id).maybeSingle(); // RLS: own college
+  const { data } = await ctx.db.from("drives").select("id, title, active_rule_id").eq("id", id).maybeSingle(); // RLS: own college
   if (!data) throw new AppError(404, "Drive not found");
   return data;
 }
 
 /** All rule versions of a drive, newest first; `active` marks the one decisions use. */
 export const GET = withHandler(async (_req: Request, { params }: RouteContext<"/api/officer/drives/[id]/rules">) => {
-  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff", "dept_coord");
+  const ctx = await getCollegeContext("officer", "college_admin", "dept_coord");
   const drive = await loadDrive(ctx, (await params).id);
   const { data, error } = await ctx.db.from("eligibility_rules").select("id, version, rule, created_by, created_at")
     .eq("drive_id", drive.id).order("version", { ascending: false });
@@ -26,10 +25,9 @@ export const GET = withHandler(async (_req: Request, { params }: RouteContext<"/
 
 /** New immutable rule version; becomes the drive's active rule. Existing decisions keep pointing at their version. */
 export const POST = withHandler(async (req: Request, { params }: RouteContext<"/api/officer/drives/[id]/rules">) => {
-  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff");
+  const ctx = await getCollegeContext("officer", "college_admin");
   const { rule } = await parseBody(req, Body);
   const drive = await loadDrive(ctx, (await params).id);
-  requireDraftForStaff(ctx, drive.status);
   const { data: last } = await ctx.db.from("eligibility_rules").select("version").eq("drive_id", drive.id)
     .order("version", { ascending: false }).limit(1).maybeSingle();
   const version = (last?.version ?? 0) + 1;

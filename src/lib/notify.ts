@@ -34,6 +34,20 @@ export async function notify(userIds: string[], notice: Notice): Promise<Notific
   return data as NotificationRow[];
 }
 
+/** HODs of one department. */
+export async function departmentHodIds(collegeId: string, dept: string | null): Promise<string[]> {
+  if (!dept) return [];
+  const { data, error } = await createAdminClient().from("profiles").select("id").eq("college_id", collegeId).eq("role", "dept_coord").eq("dept", dept);
+  if (error) throw new Error(`departmentHodIds: ${error.message}`);
+  return (data ?? []).map((p) => p.id as string);
+}
+
+/** Everyone who may decide something about one student: officers, college admins and the student's HOD. */
+export async function studentStaffIds(collegeId: string, studentId: string): Promise<string[]> {
+  const { data } = await createAdminClient().from("students").select("branch").eq("id", studentId).maybeSingle();
+  return [...await collegeOfficerIds(collegeId), ...await departmentHodIds(collegeId, (data?.branch as string | null) ?? null)];
+}
+
 /** Officers + college admins of a college (the people who decide approvals). */
 export async function collegeOfficerIds(collegeId: string): Promise<string[]> {
   const { data, error } = await createAdminClient()

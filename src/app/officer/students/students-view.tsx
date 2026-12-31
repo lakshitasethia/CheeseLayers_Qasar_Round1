@@ -1,12 +1,11 @@
 "use client";
-// Every student of the college (a coordinator sees their department), filtered and paged on the server.
+// Every student of the college (an HOD sees their department), filtered and paged on the server.
 // A row opens the student: academics (with a "checked against college records" switch) and verified skills.
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, errorText, useApi } from "@/components/api-client";
 import StudentInsight from "@/components/officer/student-insight";
 import { kit, SidePanel } from "@/components/officer/kit";
-import { useStaff } from "@/components/officer/shell";
 import type { StudentPage, StudentRow } from "@/components/officer/types";
 import { roleName } from "@/components/student/labels";
 import { Loader, Notice, PageHeader, fmtDate, StatePill, ui } from "@/components/student/ui";
@@ -186,7 +185,6 @@ export default function StudentsView() {
 }
 
 function StudentDetail({ st, onChange }: { st: StudentRow; onChange: () => void }) {
-  const { canCheck } = useStaff();
   const [checked, setChecked] = useState(!!st.academics_verified);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -231,13 +229,11 @@ function StudentDetail({ st, onChange }: { st: StudentRow; onChange: () => void 
             <span className={kit.muted}>CGPA, backlogs and 10th/12th marks are as the student entered them.</span>
           )}
         </p>
-        {canCheck && (
-          <div className={kit.decideRow}>
-            <button type="button" className={`${ui.btn} ${checked ? ui.ghost : ui.primary} ${ui.small}`} onClick={toggle} disabled={busy}>
-              {busy ? "Saving…" : checked ? "Mark as not checked" : "Mark academics as checked"}
-            </button>
-          </div>
-        )}
+        <div className={kit.decideRow}>
+          <button type="button" className={`${ui.btn} ${checked ? ui.ghost : ui.primary} ${ui.small}`} onClick={toggle} disabled={busy}>
+            {busy ? "Saving…" : checked ? "Mark as not checked" : "Mark academics as checked"}
+          </button>
+        </div>
         {error && <Notice kind="alert">{error}</Notice>}
       </div>
 
@@ -249,7 +245,6 @@ function StudentDetail({ st, onChange }: { st: StudentRow; onChange: () => void 
 
 /** Shown only while the student is waiting for an answer. Allowing it unlocks their on-file details for one save. */
 function EditAccess({ st, onChange }: { st: StudentRow; onChange: () => void }) {
-  const { canDecide } = useStaff();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "success" | "alert"; text: string } | null>(null);
 
@@ -267,7 +262,7 @@ function EditAccess({ st, onChange }: { st: StudentRow; onChange: () => void }) 
     }
   }
 
-  if (!canDecide || (!st.edit_request && !msg)) return null;
+  if (!st.edit_request && !msg) return null;
   return (
     <div className={kit.decide}>
       <h3 className={kit.panelSub}>Request to edit on-file details</h3>

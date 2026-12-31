@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { api, errorText, useApi } from "@/components/api-client";
 import { kit, SidePanel, Tabs } from "@/components/officer/kit";
-import { useStaff } from "@/components/officer/shell";
 import type { AppealRow } from "@/components/officer/types";
 import { fmtDate, Loader, Notice, PageHeader, ui } from "@/components/student/ui";
 
@@ -13,7 +12,6 @@ type Status = "pending" | "approved" | "rejected";
 const STATUS_LABEL: Record<Status, string> = { pending: "Waiting", approved: "Approved", rejected: "Rejected" };
 
 export default function AppealsView() {
-  const { canDecide } = useStaff();
   const [status, setStatus] = useState<Status>("pending");
   const q = useApi<AppealRow[]>(`/api/officer/appeals?status=${status}`);
   const [openId, setOpenId] = useState<string | null>(useSearchParams().get("open"));
@@ -88,7 +86,6 @@ export default function AppealsView() {
           <AppealDetail
             key={open.id}
             a={open}
-            canDecide={canDecide}
             onDone={(msg) => {
               setOpenId(null);
               setDone(msg);
@@ -101,7 +98,7 @@ export default function AppealsView() {
   );
 }
 
-function AppealDetail({ a, canDecide, onDone }: { a: AppealRow; canDecide: boolean; onDone: (msg: string) => void }) {
+function AppealDetail({ a, onDone }: { a: AppealRow; onDone: (msg: string) => void }) {
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -156,27 +153,21 @@ function AppealDetail({ a, canDecide, onDone }: { a: AppealRow; canDecide: boole
       <p className={kit.quote}>{a.reason || "No reason given."}</p>
 
       {a.status === "pending" ? (
-        canDecide ? (
-          <div className={kit.decide}>
-            <label className={ui.label} htmlFor="appeal-comment">
-              Note to the student <span className={kit.muted}>(optional, they will see it)</span>
-            </label>
-            <textarea id="appeal-comment" className={kit.textarea} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} />
-            {error && <Notice kind="alert">{error}</Notice>}
-            <div className={kit.decideRow}>
-              <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={() => resolve("approved")} disabled={!!busy}>
-                {busy === "approved" ? "Saving…" : "Approve and make eligible"}
-              </button>
-              <button type="button" className={`${ui.btn} ${ui.ghost} ${kit.danger}`} onClick={() => resolve("rejected")} disabled={!!busy}>
-                {busy === "rejected" ? "Saving…" : "Reject"}
-              </button>
-            </div>
+        <div className={kit.decide}>
+          <label className={ui.label} htmlFor="appeal-comment">
+            Note to the student <span className={kit.muted}>(optional, they will see it)</span>
+          </label>
+          <textarea id="appeal-comment" className={kit.textarea} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} />
+          {error && <Notice kind="alert">{error}</Notice>}
+          <div className={kit.decideRow}>
+            <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={() => resolve("approved")} disabled={!!busy}>
+              {busy === "approved" ? "Saving…" : "Approve and make eligible"}
+            </button>
+            <button type="button" className={`${ui.btn} ${ui.ghost} ${kit.danger}`} onClick={() => resolve("rejected")} disabled={!!busy}>
+              {busy === "rejected" ? "Saving…" : "Reject"}
+            </button>
           </div>
-        ) : (
-          <div className={kit.decide}>
-            <Notice kind="info">Only a T&amp;P officer or the college admin can decide appeals.</Notice>
-          </div>
-        )
+        </div>
       ) : (
         <div className={kit.decide}>
           <p>

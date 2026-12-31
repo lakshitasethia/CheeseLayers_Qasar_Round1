@@ -121,7 +121,9 @@ export async function createWorkshop(ctx: Ctx, w: { skill: string; title: string
 
 /** Workshops with impact: a recorded after_pct wins; otherwise it's computed live for the cohort. */
 export async function listWorkshops(ctx: Ctx) {
-  const { data, error } = await ctx.db.from("workshops").select("*, skills(slug, name)").order("date", { ascending: false });
+  let q = ctx.db.from("workshops").select("*, skills(slug, name)").order("date", { ascending: false });
+  if (ctx.role === "dept_coord") q = q.or(`branch.is.null,branch.eq.${ctx.profile.dept}`); // own department + college-wide
+  const { data, error } = await q;
   if (error) throw new AppError(500, "Could not load workshops", error.message);
   return Promise.all(data.map(async ({ skills, ...w }) => {
     const k = skills as unknown as { slug: string; name: string } | null;

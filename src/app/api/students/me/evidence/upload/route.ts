@@ -3,7 +3,7 @@ import { z } from "zod";
 import { AppError, getCollegeContext, ok, parseUpload, withHandler } from "@/lib/api";
 import { auditUser } from "@/lib/audit";
 import { addClaimedSkills, ensureSource } from "@/lib/connectors/sync";
-import { collegeOfficerIds, notify } from "@/lib/notify";
+import { collegeOfficerIds, departmentHodIds, notify } from "@/lib/notify";
 import { getStaticData } from "@/lib/static-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -44,10 +44,10 @@ export const POST = withHandler(async (req: Request) => {
   }
   const claimedAdded = await addClaimedSkills(ctx.userId, ctx.collegeId, f.claimed_skills, "self");
 
-  // Attestation request → the student's department coordinator(s); officers if the dept has none.
+  // Attestation request → the student's HOD(s); officers if the department has none.
   const { data: me } = await admin.from("students").select("branch, full_name").eq("id", ctx.userId).single();
-  const { data: coords } = await admin.from("profiles").select("id").eq("college_id", ctx.collegeId).eq("role", "dept_coord").eq("dept", me?.branch ?? "");
-  const reviewers = coords?.length ? coords.map((c) => c.id as string) : await collegeOfficerIds(ctx.collegeId);
+  const hods = await departmentHodIds(ctx.collegeId, me?.branch ?? null);
+  const reviewers = hods.length ? hods : await collegeOfficerIds(ctx.collegeId);
   await notify(reviewers, { title: "Attestation requested", body: `${me?.full_name ?? "A student"} uploaded "${f.title}" (${f.kind}).`, link: `/attestations/${ev.id}` });
   await auditUser(ctx, "evidence_uploaded", "evidence", ev.id, { kind: f.kind, claimed_skills: f.claimed_skills, size: up.bytes.length });
   return ok({ evidenceId: ev.id, status: "pending_attestation", claimedSkillsAdded: claimedAdded }, 201);

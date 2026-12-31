@@ -9,7 +9,7 @@ const Status = z.enum(["pending", "accepted", "rejected"]).default("pending");
  * Reads via RLS: officers/admins see their college, a dept_coord only their department.
  */
 export const GET = withHandler(async (req: Request) => {
-  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff", "dept_coord");
+  const ctx = await getCollegeContext("officer", "college_admin", "dept_coord");
   const status = Status.parse(new URL(req.url).searchParams.get("status") ?? undefined);
   const { data, error } = await ctx.db.from("evidence")
     .select("id, student_id, title, status, observed_at, meta, attested_by, attested_at, students(full_name, roll_no, branch, batch)")

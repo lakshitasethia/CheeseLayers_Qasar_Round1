@@ -7,13 +7,13 @@ const Body = z.object({ name: z.string().trim().min(2).max(120).transform((s) =>
 
 /** My college's companies with a history summary: drives (completed / upcoming), last drive, hires, average and max CTC. */
 export const GET = withHandler(async () => {
-  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff", "dept_coord");
+  const ctx = await getCollegeContext("officer", "college_admin", "dept_coord");
   return ok(await listCompanies(ctx));
 });
 
 /** Add a company by name. A name my college already has (ignoring case) returns that company instead of a duplicate. */
 export const POST = withHandler(async (req: Request) => {
-  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff");
+  const ctx = await getCollegeContext("officer", "college_admin");
   const { name } = await parseBody(req, Body);
   const { data: all, error: lErr } = await ctx.db.from("companies").select("id, name, sector").eq("college_id", ctx.collegeId);
   if (lErr) throw new AppError(500, "Could not load companies", lErr.message);

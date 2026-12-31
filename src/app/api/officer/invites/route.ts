@@ -2,7 +2,7 @@ import { AppError, getCollegeContext, ok, withHandler } from "@/lib/api";
 
 /** Invite tracking: every invite with its company, status timeline, response and the drive created from it (if any). */
 export const GET = withHandler(async () => {
-  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff");
+  const ctx = await getCollegeContext("officer", "college_admin");
   const { data, error } = await ctx.db.from("invites")
     .select("id, company_id, status, sent_at, clicked_at, responded_at, picked_slot, response, jd_id, drive_id, created_at, companies(name)")
     .order("created_at", { ascending: false });

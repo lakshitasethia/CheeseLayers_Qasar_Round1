@@ -3,7 +3,7 @@ import { BRANCHES } from "@/types/roles";
 import { AppError, getCollegeContext, ok, parseBody, withHandler } from "@/lib/api";
 import { auditUser } from "@/lib/audit";
 import { consumeEditAccess } from "@/lib/edit-access";
-import { collegeOfficerIds, notify } from "@/lib/notify";
+import { notify, studentStaffIds } from "@/lib/notify";
 import { getStaticData } from "@/lib/static-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -74,7 +74,7 @@ export const PUT = withHandler(async (req: Request) => {
     ...(giveBack ? { edit_access_used: true } : {}),
   });
   if (giveBack) {
-    await notify(await collegeOfficerIds(ctx.collegeId), { title: "On-file details edited: please check them again",
+    await notify(await studentStaffIds(ctx.collegeId, ctx.userId), { title: "On-file details edited: please check them again",
       body: `${fields.full_name} (${fields.roll_no}) changed ${locked.map((k) => `${k.replace(/_/g, " ")} ${current![k]} → ${body[k]}`).join(", ")}.`,
       link: "/officer/students" });
   }

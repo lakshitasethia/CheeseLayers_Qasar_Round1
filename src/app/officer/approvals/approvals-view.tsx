@@ -296,7 +296,7 @@ function ApprovalDetail({ a, lk, onDecided }: { a: Approval; lk: Lookups; onDeci
             <dt>Rule</dt>
             <dd>Version {String(p.rule_version ?? "–")}</dd>
           </dl>
-          <h3 className={kit.panelSub}>Why the coordinator is asking</h3>
+          <h3 className={kit.panelSub}>Why the HOD is asking</h3>
           <p className={kit.quote}>{String(p.reason ?? "No reason given.")}</p>
           <div style={{ marginTop: 16 }}>
             <Notice kind="info">

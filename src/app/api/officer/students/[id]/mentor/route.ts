@@ -9,10 +9,10 @@ const Body = z.object({ mentor_id: z.uuid().nullable() });
 
 /** Assign (or clear) a student's mentor: a staff member of the same college. */
 export const POST = withHandler(async (req: Request, { params }: RouteContext<"/api/officer/students/[id]/mentor">) => {
-  const ctx = await getCollegeContext("officer", "college_admin");
+  const ctx = await getCollegeContext("officer", "college_admin", "dept_coord");
   const { id } = await params;
   const { mentor_id } = await parseBody(req, Body);
-  const { data: student } = await ctx.db.from("students").select("id, mentor_id").eq("id", id).maybeSingle(); // RLS: own college
+  const { data: student } = await ctx.db.from("students").select("id, mentor_id").eq("id", id).maybeSingle(); // RLS: own college / dept
   if (!student) throw new AppError(404, "Student not found");
   let mentorName: string | null = null;
   if (mentor_id) {

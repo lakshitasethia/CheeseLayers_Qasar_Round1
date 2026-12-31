@@ -11,7 +11,7 @@ const Body = z.object({ company_id: z.uuid(), role: z.string().trim().min(2).max
  * multipart {company_id, role, file: PDF}. Returns a suggested eligibility rule; it is NOT applied.
  */
 export const POST = withHandler(async (req: Request) => {
-  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff");
+  const ctx = await getCollegeContext("officer", "college_admin");
   let input: z.infer<typeof Body>;
   if ((req.headers.get("content-type") ?? "").startsWith("multipart/")) {
     const up = await parseUpload(req, ["pdf"]);

@@ -4,7 +4,7 @@
 import { AppError, type AuthContext } from "@/lib/api";
 import { decideAction, type Approval } from "@/lib/approvals";
 import { auditUser } from "@/lib/audit";
-import { collegeOfficerIds, notify } from "@/lib/notify";
+import { notify, studentStaffIds } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type Ctx = AuthContext & { collegeId: string };
@@ -36,12 +36,12 @@ export async function requestEditAccess(ctx: Ctx, reason: string): Promise<EditA
     payload: { student_id: ctx.userId, reason } }).select("id").single();
   if (error) throw new AppError(500, "Could not send the request", error.message);
   await auditUser(ctx, "profile_edit_requested", "approvals", data.id, { student_id: ctx.userId });
-  await notify(await collegeOfficerIds(ctx.collegeId), { title: "Student asks to edit on-file details",
+  await notify(await studentStaffIds(ctx.collegeId, ctx.userId), { title: "Student asks to edit on-file details",
     body: `${ctx.profile.full_name ?? "A student"}: ${reason}`, link: "/officer/students?requests=1" });
   return editAccess(ctx.userId);
 }
 
-/** Officer's answer to the student's pending request. The caller has checked the student is in the officer's college. */
+/** Officer's answer to the student's pending request. The caller has checked the student is in the officer's college (HOD: department). */
 export async function decideEditAccess(ctx: Ctx, studentId: string, allow: boolean) {
   const a = await latest(studentId);
   if (a?.status !== "pending") throw new AppError(409, "This student has no request waiting");
@@ -56,7 +56,7 @@ export async function decideEditAccess(ctx: Ctx, studentId: string, allow: boole
 /** Tells the student they may edit. Also the 'profile_edit' executor of the generic approvals route. */
 export async function executeProfileEdit(a: Approval) {
   await notify([a.payload.student_id as string], { title: "You can edit your on-file details once",
-    body: "Your T&P officer allowed it. Check everything before you save: your details lock again after one save.", link: "/student/profile" });
+    body: "The placement office allowed it. Check everything before you save: your details lock again after one save.", link: "/student/profile" });
   return { allowed: true };
 }
 

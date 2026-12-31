@@ -6,7 +6,7 @@ const Status = z.enum(["pending", "approved", "rejected"]).optional();
 
 /** Appeals of my college (RLS; dept_coord sees own department), oldest first, with the decision's reasons. */
 export const GET = withHandler(async (req: Request) => {
-  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff", "dept_coord");
+  const ctx = await getCollegeContext("officer", "college_admin", "dept_coord");
   const status = Status.parse(new URL(req.url).searchParams.get("status") ?? undefined);
   const cols = "id, status, reason, comment, created_at, resolved_at, resolved_by, students(id, full_name, roll_no, branch, batch, cgpa), eligibility_decisions(id, drive_id, rule_version, eligible, failed_clauses, drives(title))";
   let q = ctx.db.from("appeals").select(cols).order("created_at");

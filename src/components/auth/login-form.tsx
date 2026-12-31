@@ -82,7 +82,7 @@ export default function LoginForm() {
   return (
     <>
       <h1 className={s.title}>Log in</h1>
-      <p className={s.lede}>Students, T&amp;P officers and recruiters all sign in here.</p>
+      <p className={s.lede}>Students, T&amp;P officers, HODs and recruiters all sign in here.</p>
 
       {PREVIEW && (
         <p className={s.info} role="note">

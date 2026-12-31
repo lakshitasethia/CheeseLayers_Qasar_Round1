@@ -106,7 +106,7 @@ export default function OverviewView() {
 
               <aside className={s.facts} aria-labelledby="facts-title">
                 <h2 id="facts-title" className={s.h2}>
-                  Your college
+                  {o.scope.dept ? `${o.scope.dept} department` : "Your college"}
                 </h2>
                 <dl>
                   <div>

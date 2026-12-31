@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { AppError, checkFile, getCollegeContext, ok, withHandler } from "@/lib/api";
 import { auditUser } from "@/lib/audit";
-import { collegeOfficerIds, notify } from "@/lib/notify";
+import { notify, studentStaffIds } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const MAX_IMAGES = 3;
@@ -66,6 +66,6 @@ export const POST = withHandler(async (req: Request) => {
     throw new AppError(500, "Could not save the achievement", error.message);
   }
   await auditUser(ctx, "achievement_added", "evidence", ev.id, { title: f.title, ongoing: f.ongoing, partners: f.partners.length, images: paths.length });
-  await notify(await collegeOfficerIds(ctx.collegeId), { title: "Achievement to check", body: `${ctx.profile.full_name ?? "A student"} added "${f.title}".`, link: `/attestations/${ev.id}` });
+  await notify(await studentStaffIds(ctx.collegeId, ctx.userId), { title: "Achievement to check", body: `${ctx.profile.full_name ?? "A student"} added "${f.title}".`, link: `/attestations/${ev.id}` });
   return ok({ id: ev.id, status: "pending_attestation" }, 201);
 });

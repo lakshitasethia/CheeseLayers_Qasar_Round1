@@ -9,7 +9,7 @@ const Query = z.object({
 
 /** Skill × branch % verified for the 25 skills the college's JDs ask for most, the biggest gaps, and an AI summary (3 insights + 2 interventions). */
 export const GET = withHandler(async (req: Request) => {
-  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff", "dept_coord");
+  const ctx = await getCollegeContext("officer", "college_admin", "dept_coord");
   const { batch, branch } = Query.parse(Object.fromEntries(new URL(req.url).searchParams));
   return ok(await heatmap(ctx, batch, branch));
 });

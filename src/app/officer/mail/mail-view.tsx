@@ -59,7 +59,7 @@ function varsFor(c: CompanyRow, me: Me): Record<string, string | null> {
 }
 
 export default function MailView() {
-  const { me, canPrepare } = useStaff();
+  const { me, canDecide } = useStaff();
   const q = useApi<CompanyRow[]>("/api/officer/companies");
   const storeKey = `placify:company-mail:${me.profile.id}`;
   const [st, setSt] = useState<Saved>(() => load(storeKey)); // client only: StaffGate renders this after /api/me answers
@@ -73,7 +73,7 @@ export default function MailView() {
     }
   }, [st, storeKey]);
 
-  if (!canPrepare) return <Notice kind="info">Only the T&amp;P office can email companies.</Notice>;
+  if (!canDecide) return <Notice kind="info">Only T&amp;P officers and college admins can email companies.</Notice>;
   return (
     <>
       <PageHeader

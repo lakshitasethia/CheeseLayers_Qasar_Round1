@@ -11,7 +11,7 @@ export type NewAccount = { email: string; password?: string; role: Role; college
 /**
  * Invite: a new Auth user plus the link to mail them (/set-password; the one-time token sits in the fragment, so it never reaches
  * server logs, and mail scanners opening the link don't use it up). Someone already invited to the same role and college who has
- * never signed in just gets a fresh link.
+ * never signed in just gets a fresh link, with the name and department from the new invite.
  */
 export async function createAccount(a: Omit<NewAccount, "password">): Promise<{ userId: string; link: string; rollback: () => Promise<void> }> {
   const email = a.email.toLowerCase();
@@ -22,6 +22,8 @@ export async function createAccount(a: Omit<NewAccount, "password">): Promise<{ 
     const { data: au } = await createAdminClient().auth.admin.getUserById(known.id);
     const waiting = !!au.user && !au.user.last_sign_in_at && !au.user.email_confirmed_at;
     if (!waiting || known.role !== a.role || known.college_id !== a.collegeId) throw new AppError(409, "An account with this email already exists");
+    const { error: uErr } = await createAdminClient().from("profiles").update({ dept: a.dept ?? null, full_name: a.fullName }).eq("id", known.id);
+    if (uErr) throw new AppError(500, "Could not update the invite", uErr.message);
   }
   const { data, error } = await createAdminClient().auth.admin.generateLink({ type: "invite", email });
   if (error || !data.user) {

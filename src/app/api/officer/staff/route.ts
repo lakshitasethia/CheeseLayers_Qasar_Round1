@@ -2,7 +2,7 @@ import { AppError, getCollegeContext, ok, withHandler } from "@/lib/api";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { STAFF_ROLES } from "@/types/roles";
 
-/** Placement-office logins of my college. `joined` = they have signed in at least once (otherwise the invite is still waiting). */
+/** Officer, admin and HOD logins of my college. `joined` = they have signed in at least once (otherwise the invite is still waiting). */
 export const GET = withHandler(async () => {
   const ctx = await getCollegeContext("officer", "college_admin");
   const { data, error } = await ctx.db.from("profiles").select("id, full_name, email, role, dept").eq("college_id", ctx.collegeId).in("role", STAFF_ROLES).order("full_name");

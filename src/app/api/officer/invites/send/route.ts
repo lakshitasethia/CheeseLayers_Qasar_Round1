@@ -12,6 +12,6 @@ const Body = z.union([
  * unique 24-char link token (status 'sent') and an invite mail (template_id, else the built-in 'invite' template).
  */
 export const POST = withHandler(async (req: Request) => {
-  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff");
+  const ctx = await getCollegeContext("officer", "college_admin");
   return ok(await sendInvites(ctx, await parseBody(req, Body)), 201);
 });

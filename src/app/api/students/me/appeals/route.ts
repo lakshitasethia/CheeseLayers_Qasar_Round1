@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AppError, getCollegeContext, ok, parseBody, withHandler } from "@/lib/api";
 import { auditUser } from "@/lib/audit";
-import { collegeOfficerIds, notify } from "@/lib/notify";
+import { notify, studentStaffIds } from "@/lib/notify";
 
 const Body = z.object({ decision_id: z.uuid(), reason: z.string().trim().min(10).max(2000) });
 
@@ -21,7 +21,7 @@ export const POST = withHandler(async (req: Request) => {
   if (error) throw new AppError(500, "Could not file appeal", error.message);
   const title = (dec.drives as unknown as { title: string } | null)?.title ?? "a drive";
   await auditUser(ctx, "appeal_filed", "appeals", appeal.id, { decision_id, drive_id: dec.drive_id, rule_version: dec.rule_version });
-  await notify(await collegeOfficerIds(ctx.collegeId), { title: "New eligibility appeal", body: `${ctx.profile.full_name ?? "A student"} appealed for ${title}.`,
+  await notify(await studentStaffIds(ctx.collegeId, ctx.userId), { title: "New eligibility appeal", body: `${ctx.profile.full_name ?? "A student"} appealed for ${title}.`,
     link: `/appeals/${appeal.id}` });
   return ok(appeal, 201);
 });

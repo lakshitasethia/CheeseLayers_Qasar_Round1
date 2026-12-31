@@ -3,15 +3,14 @@ export const ROLES = [
   "college_admin",
   "dept_coord",
   "officer",
-  "tpo_staff",
   "student",
   "recruiter",
 ] as const;
 
 export type Role = (typeof ROLES)[number];
 
-/** Roles that work in the placement office (/officer). tpo_staff prepares work; officer and college_admin decide. */
-export const STAFF_ROLES: readonly string[] = ["officer", "college_admin", "tpo_staff", "dept_coord"];
+/** Roles that use the /officer workspace. dept_coord = Department HOD: sees and decides only their own department's students (RLS). */
+export const STAFF_ROLES: readonly string[] = ["officer", "college_admin", "dept_coord"];
 
 export const isRole = (v: unknown): v is Role =>
   typeof v === "string" && (ROLES as readonly string[]).includes(v);
