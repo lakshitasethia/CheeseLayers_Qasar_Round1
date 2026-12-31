@@ -2493,6 +2493,7 @@ export type Database = {
         | "college_admin"
         | "dept_coord"
         | "officer"
+        | "tpo_staff"
         | "student"
         | "recruiter"
     }
@@ -2678,6 +2679,7 @@ export const Constants = {
         "college_admin",
         "dept_coord",
         "officer",
+        "tpo_staff",
         "student",
         "recruiter",
       ],

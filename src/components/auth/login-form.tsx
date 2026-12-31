@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, errorText } from "@/components/api-client";
+import { STAFF_ROLES } from "@/types/roles";
 import type { Me } from "@/components/student/types";
 import { PREVIEW } from "@/components/preview/flag";
 import s from "./auth.module.css";
@@ -62,7 +63,7 @@ export default function LoginForm() {
         return;
       }
       const me = await api<Me>("/api/me");
-      const home = me.role === "student" ? "/student" : ["officer", "college_admin", "dept_coord"].includes(me.role) ? "/officer" : null;
+      const home = me.role === "student" ? "/student" : STAFF_ROLES.includes(me.role) ? "/officer" : null;
       if (home) {
         // Only same-origin paths inside the user's own workspace, like /auth/callback's safeNext.
         const next = new URLSearchParams(window.location.search).get("next");

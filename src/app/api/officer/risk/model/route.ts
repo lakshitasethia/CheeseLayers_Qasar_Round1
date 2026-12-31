@@ -3,6 +3,6 @@ import { riskModel } from "@/lib/risk";
 
 /** The risk model card: features, coefficients, metrics (AUC, Brier, calibration) and the synthetic-data note. */
 export const GET = withHandler(async () => {
-  await getCollegeContext("officer", "college_admin", "dept_coord");
+  await getCollegeContext("officer", "college_admin", "tpo_staff", "dept_coord");
   return ok(riskModel);
 });

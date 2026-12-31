@@ -8,18 +8,28 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export type NewAccount = { email: string; password?: string; role: Role; collegeId: string | null; universityId: string | null; fullName: string; dept?: string | null };
 
-/** Invite: a new Auth user plus the link to mail them, which lands on the log-in page. */
+/**
+ * Invite: a new Auth user plus the link to mail them (/set-password; the one-time token sits in the fragment, so it never reaches
+ * server logs, and mail scanners opening the link don't use it up). Someone already invited to the same role and college who has
+ * never signed in just gets a fresh link.
+ */
 export async function createAccount(a: Omit<NewAccount, "password">): Promise<{ userId: string; link: string; rollback: () => Promise<void> }> {
   const email = a.email.toLowerCase();
   // generateLink hands back the EXISTING user for a known email (no error), and the rollback would then delete
   // someone's account: refuse any email that already has a profile before touching Auth.
-  if (await profileByEmail(email)) throw new AppError(409, "An account with this email already exists");
-  const { data, error } = await createAdminClient().auth.admin.generateLink({ type: "invite", email, options: { redirectTo: `${env.APP_URL.replace(/\/$/, "")}/login` } });
+  const known = await profileByEmail(email);
+  if (known) {
+    const { data: au } = await createAdminClient().auth.admin.getUserById(known.id);
+    const waiting = !!au.user && !au.user.last_sign_in_at && !au.user.email_confirmed_at;
+    if (!waiting || known.role !== a.role || known.college_id !== a.collegeId) throw new AppError(409, "An account with this email already exists");
+  }
+  const { data, error } = await createAdminClient().auth.admin.generateLink({ type: "invite", email });
   if (error || !data.user) {
     if (/already|registered|exists/i.test(error?.message ?? "")) throw new AppError(409, "An account with this email already exists");
     throw new AppError(502, "Could not create the account", error?.message);
   }
-  return { userId: data.user.id, link: data.properties.action_link, rollback: await finishAccount(data.user.id, a) };
+  const link = `${env.APP_URL.replace(/\/$/, "")}/set-password#${data.properties.hashed_token}`;
+  return { userId: data.user.id, link, rollback: known ? async () => {} : await finishAccount(data.user.id, a) };
 }
 
 /** Role, optional password and profile row for a fresh auth user WITHOUT a profile. Deletes that user on failure; returns the same undo. */

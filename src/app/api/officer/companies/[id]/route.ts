@@ -10,7 +10,7 @@ const Body = z.object({
 
 /** Set who to write to at a company (name + email). Audited without the address. */
 export const PATCH = withHandler(async (req: Request, { params }: RouteContext<"/api/officer/companies/[id]">) => {
-  const ctx = await getCollegeContext("officer", "college_admin");
+  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff");
   const id = Id.parse((await params).id);
   const body = await parseBody(req, Body);
   const { data, error } = await ctx.db.from("companies").update(body).eq("id", id).eq("college_id", ctx.collegeId)

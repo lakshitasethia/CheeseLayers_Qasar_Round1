@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api, errorText, useApi } from "@/components/api-client";
 import { External } from "@/components/icons";
 import { kit, SidePanel, Tabs } from "@/components/officer/kit";
+import { useStaff } from "@/components/officer/shell";
 import type { Attestation } from "@/components/officer/types";
 import { skillName } from "@/components/student/labels";
 import skillsJson from "../../../../data/skills.json";
@@ -158,7 +159,8 @@ function EvidenceDetail({ e, onDone }: { e: Attestation; onDone: (msg: string) =
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const pending = e.status === "pending_attestation";
+  const { canCheck } = useStaff();
+  const pending = canCheck && e.status === "pending_attestation"; // T&P staff look, they don't decide
 
   async function decide(decision: "accept" | "reject") {
     setBusy(decision);

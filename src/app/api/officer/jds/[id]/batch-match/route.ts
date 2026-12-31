@@ -13,7 +13,7 @@ type Student = { id: string; full_name: string; roll_no: string | null; branch: 
  */
 export const GET = withHandler(async (_req: Request, { params }: RouteContext<"/api/officer/jds/[id]/batch-match">) => {
   const { id } = await params;
-  const ctx = await getCollegeContext("officer", "college_admin", "dept_coord");
+  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff", "dept_coord");
   if (!z.uuid().safeParse(id).success) throw new AppError(404, "JD not found");
   const t0 = Date.now();
   const { data: jd } = await ctx.db.from("jds").select("id, role, extracted, companies(name)").eq("id", id).maybeSingle();

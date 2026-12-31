@@ -4,7 +4,7 @@ import { auditUser } from "@/lib/audit";
 
 /** Mail templates: the built-in defaults (college_id null) and the college's own (same name = overrides the default). */
 export const GET = withHandler(async () => {
-  const ctx = await getCollegeContext("officer", "college_admin");
+  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff");
   const { data, error } = await ctx.db.from("email_templates").select("id, college_id, name, subject, html, created_at").order("name");
   if (error) throw new AppError(500, "Could not load templates", error.message);
   return ok({ placeholders: ["company", "college", "invite_link", "contact", "student", "drive", "detail", "link"],
@@ -19,7 +19,7 @@ const Body = z.object({
 
 /** Create or replace the college's own template by name ({{placeholders}} are HTML-escaped when sent). Audited. */
 export const POST = withHandler(async (req: Request) => {
-  const ctx = await getCollegeContext("officer", "college_admin");
+  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff");
   const body = await parseBody(req, Body);
   const { data: existing } = await ctx.db.from("email_templates").select("id").eq("college_id", ctx.collegeId).eq("name", body.name).maybeSingle();
   const { data, error } = existing

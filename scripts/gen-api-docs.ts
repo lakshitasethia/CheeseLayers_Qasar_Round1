@@ -10,7 +10,7 @@ config({ path: ".env.local", quiet: true });
 const ROOT = "src/app/api";
 const EXAMPLES = process.env.API_EXAMPLES ?? ".api-examples.json";
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
-const STAFF = ["officer", "college_admin", "dept_coord"];
+const STAFF = ["officer", "college_admin", "tpo_staff", "dept_coord"];
 
 type Route = { path: string; method: string; doc: string; auth: string; roles: string[]; schemas: string[]; file: string; download: string[] | null };
 
@@ -76,8 +76,8 @@ function group(r: Route) {
   if (r.roles.length && r.roles.every((x) => x === "student")) return "Student";
   if (r.roles.length && r.roles.every((x) => x === "recruiter")) return "Recruiter";
   if (r.roles.includes("univ_admin")) return r.roles.length === 1 ? "University admin" : "College admin / university admin";
-  if (r.roles.length && r.roles.every((x) => STAFF.includes(x))) return "Officer / college_admin / dept_coord";
-  if (r.path.startsWith("/api/officer/") || r.path.startsWith("/api/approvals") || r.path.startsWith("/api/audit")) return "Officer / college_admin / dept_coord";
+  if (r.roles.length && r.roles.every((x) => STAFF.includes(x))) return "Officer / college_admin / tpo_staff / dept_coord";
+  if (r.path.startsWith("/api/officer/") || r.path.startsWith("/api/approvals") || r.path.startsWith("/api/audit")) return "Officer / college_admin / tpo_staff / dept_coord";
   return "Any signed-in user";
 }
 
@@ -118,7 +118,7 @@ function exampleFor(r: Route) {
 
 // ── output
 const routes = files(ROOT).flatMap(parse).sort((a, b) => a.path.localeCompare(b.path) || METHODS.indexOf(a.method as never) - METHODS.indexOf(b.method as never));
-const ORDER = ["Public", "Student", "Officer / college_admin / dept_coord", "Recruiter", "College admin / university admin", "University admin", "Any signed-in user", "Cron"];
+const ORDER = ["Public", "Student", "Officer / college_admin / tpo_staff / dept_coord", "Recruiter", "College admin / university admin", "University admin", "Any signed-in user", "Cron"];
 const out: string[] = [];
 const p = (...l: string[]) => out.push(...l);
 

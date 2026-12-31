@@ -4,7 +4,7 @@ import { auditUser } from "@/lib/audit";
 
 /** One student's mock attempts with full reports (RLS-scoped; audited view). */
 export const GET = withHandler(async (_req: Request, { params }: RouteContext<"/api/officer/mock/reports/[studentId]">) => {
-  const ctx = await getCollegeContext("officer", "college_admin", "dept_coord");
+  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff", "dept_coord");
   const { studentId } = await params;
   if (!z.uuid().safeParse(studentId).success) throw new AppError(404, "Student not found");
   const { data: student } = await ctx.db.from("students").select("id, full_name, roll_no, branch, batch").eq("id", studentId).maybeSingle();

@@ -186,6 +186,7 @@ export default function StudentsView() {
 }
 
 function StudentDetail({ st, onChange }: { st: StudentRow; onChange: () => void }) {
+  const { canCheck } = useStaff();
   const [checked, setChecked] = useState(!!st.academics_verified);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -230,11 +231,13 @@ function StudentDetail({ st, onChange }: { st: StudentRow; onChange: () => void 
             <span className={kit.muted}>CGPA, backlogs and 10th/12th marks are as the student entered them.</span>
           )}
         </p>
-        <div className={kit.decideRow}>
-          <button type="button" className={`${ui.btn} ${checked ? ui.ghost : ui.primary} ${ui.small}`} onClick={toggle} disabled={busy}>
-            {busy ? "Saving…" : checked ? "Mark as not checked" : "Mark academics as checked"}
-          </button>
-        </div>
+        {canCheck && (
+          <div className={kit.decideRow}>
+            <button type="button" className={`${ui.btn} ${checked ? ui.ghost : ui.primary} ${ui.small}`} onClick={toggle} disabled={busy}>
+              {busy ? "Saving…" : checked ? "Mark as not checked" : "Mark academics as checked"}
+            </button>
+          </div>
+        )}
         {error && <Notice kind="alert">{error}</Notice>}
       </div>
 

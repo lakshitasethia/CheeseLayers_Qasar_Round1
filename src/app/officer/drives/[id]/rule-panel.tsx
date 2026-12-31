@@ -59,9 +59,10 @@ function toRule(rows: Row[]): Rule {
 }
 
 export default function RulePanel({ d, onChange }: { d: DriveDetail; onChange: () => void }) {
-  const { canDecide } = useStaff();
+  const { canDecide, canPrepare } = useStaff();
+  const canEdit = canDecide ? d.status !== "completed" : canPrepare && ["draft", "scheduled"].includes(d.status ?? "draft"); // staff: drafts only
   const active = d.rule_versions.find((r) => r.active) ?? null;
-  const [editing, setEditing] = useState(!active && canDecide);
+  const [editing, setEditing] = useState(!active && canEdit);
   const [rows, setRows] = useState<Row[]>(() => (active ? toRows(active.rule) : [
     { key: nextKey++, kind: "field", field: "cgpa", ...DEFAULTS.cgpa },
     { key: nextKey++, kind: "field", field: "active_backlogs", ...DEFAULTS.active_backlogs },
@@ -69,7 +70,6 @@ export default function RulePanel({ d, onChange }: { d: DriveDetail; onChange: (
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Evaluation | null>(null);
-  const closed = d.status === "completed";
 
   async function evaluate() {
     setBusy("evaluate");
@@ -90,6 +90,7 @@ export default function RulePanel({ d, onChange }: { d: DriveDetail; onChange: (
     try {
       await api(`/api/officer/drives/${d.id}/rules`, { method: "POST", body: { rule: toRule(rows) } });
       setEditing(false);
+      if (!canDecide) return onChange(); // checking students records decisions, so that stays with the officer
       setBusy("evaluate");
       setResult(await api<Evaluation>(`/api/officer/drives/${d.id}/evaluate`, { method: "POST" }));
       onChange();
@@ -181,7 +182,7 @@ export default function RulePanel({ d, onChange }: { d: DriveDetail; onChange: (
             {error && <Notice kind="alert">{error}</Notice>}
             <div className={ui.row} style={{ marginTop: 14 }}>
               <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={save} disabled={!!busy || rows.length === 0}>
-                {busy === "save" ? "Saving…" : busy === "evaluate" ? "Checking students…" : "Save and check students"}
+                {busy === "save" ? "Saving…" : busy === "evaluate" ? "Checking students…" : canDecide ? "Save and check students" : "Save rule"}
               </button>
               {active && (
                 <button type="button" className={`${ui.btn} ${ui.ghost}`} onClick={() => { setRows(toRows(active.rule)); setEditing(false); }} disabled={!!busy}>
@@ -209,14 +210,16 @@ export default function RulePanel({ d, onChange }: { d: DriveDetail; onChange: (
                 </>
               );
             })()}
-            {canDecide && !closed && (
+            {canEdit && (
               <div className={ui.row} style={{ marginTop: 18 }}>
                 <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={() => setEditing(true)}>
                   Edit rule
                 </button>
-                <button type="button" className={`${ui.btn} ${ui.ghost}`} onClick={evaluate} disabled={!!busy}>
-                  {busy === "evaluate" ? "Checking…" : "Re-check all students"}
-                </button>
+                {canDecide && (
+                  <button type="button" className={`${ui.btn} ${ui.ghost}`} onClick={evaluate} disabled={!!busy}>
+                    {busy === "evaluate" ? "Checking…" : "Re-check all students"}
+                  </button>
+                )}
               </div>
             )}
             {error && (
@@ -228,7 +231,7 @@ export default function RulePanel({ d, onChange }: { d: DriveDetail; onChange: (
         ) : (
           <div className={ui.empty}>
             <strong>No rule yet</strong>
-            Only an officer or the college admin can add one.
+            The T&amp;P office adds one before the drive opens.
           </div>
         )}
 

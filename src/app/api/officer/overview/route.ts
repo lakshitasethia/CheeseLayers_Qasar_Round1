@@ -2,7 +2,7 @@ import { getCollegeContext, ok, withHandler } from "@/lib/api";
 
 /** Quick counts for the caller's college. RLS scopes everything; dept_coord sees only their dept's students. */
 export const GET = withHandler(async () => {
-  const ctx = await getCollegeContext("officer", "college_admin", "dept_coord");
+  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff", "dept_coord");
   const { db } = ctx;
   const now = new Date();
   // Final-year batch: placement season runs Jul–Jun, so from July the graduating batch is next year's.

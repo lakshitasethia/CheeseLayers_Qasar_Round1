@@ -13,9 +13,9 @@ const Query = z.object({
  * edit_request = the student is waiting for one-time access to their on-file details (officers and admins only: they decide it).
  */
 export const GET = withHandler(async (req: Request) => {
-  const ctx = await getCollegeContext("officer", "college_admin", "dept_coord");
+  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff", "dept_coord");
   const p = Query.parse(Object.fromEntries(new URL(req.url).searchParams));
-  const { data: asks, error: aErr } = ctx.role === "dept_coord" ? { data: [], error: null } : await ctx.db.from("approvals")
+  const { data: asks, error: aErr } = ["dept_coord", "tpo_staff"].includes(ctx.role) ? { data: [], error: null } : await ctx.db.from("approvals")
     .select("payload, created_at").eq("type", "profile_edit").eq("status", "pending");
   if (aErr) throw new AppError(500, "Could not load edit requests", aErr.message);
   const waiting = new Map(asks.map((a) => {

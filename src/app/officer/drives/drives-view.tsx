@@ -21,7 +21,7 @@ const ROUND_TYPES = [
 ] as const;
 
 export default function DrivesView() {
-  const { canDecide } = useStaff();
+  const { canPrepare } = useStaff();
   const q = useApi<DriveRow[]>("/api/officer/drives");
   const [view, setView] = useState<View>("upcoming");
   const [search, setSearch] = useState("");
@@ -46,7 +46,7 @@ export default function DrivesView() {
         title="Drives"
         lede="Each drive moves from draft to open to closed. Open a drive to set its eligibility rule, shortlist applicants and record offers. To start from a job description, open the company in Companies and JDs."
         actions={
-          canDecide && (
+          canPrepare && (
             <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={() => dialog.current?.showModal()}>
               <Plus size={16} /> New drive
             </button>

@@ -10,13 +10,13 @@ const Body = z.object({ company_id: z.uuid(), jd_id: z.uuid().optional(), title:
 
 /** My college's drives, newest first, each with counts: eligible (latest decision), applied, shortlisted, offers. */
 export const GET = withHandler(async () => {
-  const ctx = await getCollegeContext("officer", "college_admin", "dept_coord");
+  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff", "dept_coord");
   return ok(await listDrives(ctx));
 });
 
 /** Create a drive as a draft. Add an eligibility rule (POST /:id/rules), then publish. */
 export const POST = withHandler(async (req: Request) => {
-  const ctx = await getCollegeContext("officer", "college_admin");
+  const ctx = await getCollegeContext("officer", "college_admin", "tpo_staff");
   const body = await parseBody(req, Body);
   const { data: company } = await ctx.db.from("companies").select("id").eq("id", body.company_id).maybeSingle();
   if (!company) throw new AppError(404, "Company not found");

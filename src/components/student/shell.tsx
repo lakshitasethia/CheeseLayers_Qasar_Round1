@@ -11,6 +11,7 @@ import PreviewBar from "@/components/preview/preview-bar";
 import { initials } from "./labels";
 import type { Me, Notification } from "./types";
 import { fmtDate, ui, useDialog } from "./ui";
+import { STAFF_ROLES } from "@/types/roles";
 import s from "./shell.module.css";
 
 // `ready: false` = not built yet; shown greyed out so the student sees the whole journey.
@@ -138,7 +139,7 @@ export default function StudentShell({ children }: { children: ReactNode }) {
               students.
             </p>
             <div className={s.gateActions}>
-              {["officer", "college_admin", "dept_coord"].includes(me.role) && (
+              {STAFF_ROLES.includes(me.role) && (
                 <Link href="/officer" className={`${ui.btn} ${ui.primary}`}>
                   Open the placement office
                 </Link>

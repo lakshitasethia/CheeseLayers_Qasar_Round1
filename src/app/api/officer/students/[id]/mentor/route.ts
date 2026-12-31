@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { STAFF_ROLES } from "@/types/roles";
 import { AppError, getCollegeContext, ok, parseBody, withHandler } from "@/lib/api";
 import { auditUser } from "@/lib/audit";
 import { notify } from "@/lib/notify";
@@ -16,7 +17,7 @@ export const POST = withHandler(async (req: Request, { params }: RouteContext<"/
   let mentorName: string | null = null;
   if (mentor_id) {
     const { data: mentor } = await ctx.db.from("profiles").select("id, role, full_name").eq("id", mentor_id).maybeSingle();
-    if (!mentor || !["officer", "college_admin", "dept_coord"].includes(mentor.role as string)) throw new AppError(400, "Mentor must be a staff member of your college");
+    if (!mentor || !STAFF_ROLES.includes(mentor.role as string)) throw new AppError(400, "Mentor must be a staff member of your college");
     mentorName = (mentor.full_name as string | null) ?? null;
   }
   const { data, error } = await createAdminClient().from("students").update({ mentor_id }).eq("id", id).eq("college_id", ctx.collegeId).select("id, mentor_id").single();

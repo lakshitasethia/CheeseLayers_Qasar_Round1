@@ -866,6 +866,42 @@ async function main() {
       (await api("admin@sie.demo", "POST", "/api/admin/users/invite", { email: qmail("ca"), full_name: "Q Admin", role: "college_admin" })).status === 403
       && (await api("officer@sie.demo", "POST", "/api/admin/users/invite", { email: qmail("o2"), full_name: "Q Two", role: "officer" })).status === 403
       && (await api("admin@sie.demo", "POST", "/api/admin/users/invite", { email: qmail("dc"), full_name: "Q Coord", role: "dept_coord" })).status === 400);
+    // T&P staff (tpo_staff): invited by the officer; prepares drafts, decides nothing (API and direct database writes).
+    const staffMail = qmail("staff");
+    const sInv = await api("officer@sie.demo", "POST", "/api/admin/users/invite", { email: staffMail, full_name: "Q Staff", role: "tpo_staff" });
+    const sAgain = await api("officer@sie.demo", "POST", "/api/admin/users/invite", { email: staffMail, full_name: "Q Staff", role: "tpo_staff" });
+    check("officer invites T&P staff; inviting again before first sign-in reuses the login", sInv.status === 201 && sAgain.status === 201
+      && sAgain.body.data.user_id === sInv.body.data.user_id, sInv.body);
+    await admin.auth.admin.updateUserById(sInv.body.data.user_id, { password: env.DEMO_PASSWORD, email_confirm: true });
+    const sCo = (await admin.from("companies").select("id").eq("college_id", sieId).limit(1).single()).data!.id as string;
+    const sDrive = await api(staffMail, "POST", "/api/officer/drives", { company_id: sCo, title: "[TEST] Staff draft", drive_date: "2027-03-01T10:00:00+05:30",
+      rounds: [{ name: "HR interview", type: "hr" }] });
+    const sId = sDrive.body.data?.id as string;
+    cleanup.push(async () => {
+      await admin.from("drives").update({ active_rule_id: null }).eq("id", sId);
+      await admin.from("eligibility_rules").delete().eq("drive_id", sId);
+      await admin.from("drives").delete().eq("id", sId);
+    });
+    const sRule = { rule: { all: [{ field: "cgpa", op: ">=", value: 6 }] } };
+    check("staff prepares a draft drive with a rule and sees the whole college", sDrive.status === 201
+      && (await api(staffMail, "POST", `/api/officer/drives/${sId}/rules`, sRule)).status === 201
+      && (await api(staffMail, "GET", "/api/officer/overview")).body.data?.scope.dept === null, sDrive.body);
+    check("staff can't publish, decide approvals, check evidence or add staff → 403",
+      (await api(staffMail, "POST", `/api/officer/drives/${sId}/publish`)).status === 403
+      && (await api(staffMail, "GET", "/api/approvals")).status === 403
+      && (await api(staffMail, "GET", "/api/officer/staff")).status === 403
+      && (await api(staffMail, "POST", `/api/officer/attestations/${sId}`, { decision: "reject" })).status === 403);
+    const openDrive = (await admin.from("drives").select("id, title").eq("college_id", sieId).in("status", ["published", "open"]).limit(1).single()).data!;
+    check("staff can't change an open drive's rule → 403", (await api(staffMail, "POST", `/api/officer/drives/${openDrive.id}/rules`, sRule)).status === 403);
+    const sDb = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+    await sDb.auth.signInWithPassword({ email: staffMail, password: env.DEMO_PASSWORD });
+    const direct = await Promise.all([
+      sDb.from("drives").update({ title: openDrive.title }).eq("id", openDrive.id).select("id"),
+      sDb.from("eligibility_rules").update({ version: 1 }).eq("drive_id", openDrive.id).eq("version", 1).select("id"),
+      sDb.from("drives").update({ status: "published" }).eq("id", sId).select("id"),
+      sDb.from("approvals").update({ status: "pending" }).eq("college_id", sieId).eq("status", "pending").select("id"),
+    ]);
+    check("staff can't write those directly to the database either (0025 policies)", direct.every((r) => !r.data?.length), direct.map((r) => r.data?.length));
     const witId = (await admin.from("colleges").select("id").eq("code", "WIT").single()).data!.id;
     const uInv = await api("univ@mtu.demo", "POST", "/api/admin/users/invite", { email: qmail("cadmin"), full_name: "Q College Admin", role: "college_admin", college_id: witId });
     check("univ_admin invites a college_admin into WIT; univ_admin → officer 403", uInv.status === 201 && uInv.body.data.college_id === witId
