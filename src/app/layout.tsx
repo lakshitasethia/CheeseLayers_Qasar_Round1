@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Hanken_Grotesk } from "next/font/google";
 import "./globals.css";
 
@@ -8,9 +8,13 @@ const body = Hanken_Grotesk({ variable: "--l-body", subsets: ["latin"], weight: 
 
 export const metadata: Metadata = {
   title: "Placify",
+  appleWebApp: { title: "Placify" },
   description:
     "Placify turns student evidence into a verified skill profile and runs eligibility, drives and shortlists, with a T&P officer approving every decision that affects a student.",
 };
+
+// Colour of the phone status bar around the installed app (see manifest.ts).
+export const viewport: Viewport = { themeColor: "#0b1f3f" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

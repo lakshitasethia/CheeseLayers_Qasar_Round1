@@ -70,3 +70,12 @@ button {
     scroll-behavior: auto;
   }
 }
+
+/* iPhones zoom the page when a focused field's text is under 16px */
+@media (max-width: 900px) and (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

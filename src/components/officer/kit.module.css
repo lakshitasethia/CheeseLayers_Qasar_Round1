@@ -50,6 +50,8 @@
 /* ---------- tabs ---------- */
 .tabs {
   display: inline-flex;
+  max-width: 100%;
+  overflow-x: auto;
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--line);
@@ -59,6 +61,8 @@
 .tab,
 .tabOn {
   display: inline-flex;
+  flex: none;
+  white-space: nowrap;
   align-items: center;
   gap: 7px;
   padding: 7px 13px;

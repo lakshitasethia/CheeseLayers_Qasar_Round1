@@ -6,7 +6,7 @@ import { createContext, Suspense, useContext, type ReactNode } from "react";
 import { useApi } from "@/components/api-client";
 import { Logo } from "@/components/brand";
 import { Alert, BadgeCheck, Briefcase, Building, FileText, Home, Layers, Lock, Mail, Scale, ShieldCheck, Target, User, UserCheck } from "@/components/icons";
-import { LogoutButton, Notifications, SidebarToggle, useSidebar } from "@/components/student/shell";
+import { LogoutButton, Notifications, showInMenu, SidebarToggle, useSidebar } from "@/components/student/shell";
 import { initials } from "@/components/student/labels";
 import { STAFF_ROLES } from "@/types/roles";
 import type { Me } from "@/components/student/types";
@@ -135,13 +135,13 @@ function ActiveNav({ role }: { role: string | null }) {
 
 function NavList({ path, role }: { path: string | null; role: string | null }) {
   return (
-    <ul>
+    <ul key={role}>
       {NAV.filter((n) => !role || !n.deciders || isDecider(role)).map(({ href, label, icon: Icon, ready }) => {
         const active = path !== null && (href === "/officer" ? path === href : path.startsWith(href));
         return (
           <li key={href}>
             {ready ? (
-              <Link href={href} className={`${s.link} ${active ? s.active : ""}`} aria-current={active ? "page" : undefined} title={label}>
+              <Link ref={active ? showInMenu : undefined} href={href} className={`${s.link} ${active ? s.active : ""}`} aria-current={active ? "page" : undefined} title={label}>
                 <Icon size={20} />
                 <span>{label}</span>
               </Link>

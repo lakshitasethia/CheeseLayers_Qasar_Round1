@@ -158,6 +158,12 @@ function ActiveNav() {
   return <NavList path={usePathname()} />;
 }
 
+/** Phones: the menu is a sideways-scrolling bar, so bring the current page's link into view. */
+export function showInMenu(el: HTMLAnchorElement | null) {
+  const bar = el?.closest("ul");
+  if (el && bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft += el.getBoundingClientRect().left - bar.getBoundingClientRect().left - 40;
+}
+
 function NavList({ path }: { path: string | null }) {
   return (
     <ul>
@@ -166,7 +172,7 @@ function NavList({ path }: { path: string | null }) {
         return (
           <li key={href}>
             {ready ? (
-              <Link href={href} className={`${s.link} ${active ? s.active : ""}`} aria-current={active ? "page" : undefined} title={label}>
+              <Link ref={active ? showInMenu : undefined} href={href} className={`${s.link} ${active ? s.active : ""}`} aria-current={active ? "page" : undefined} title={label}>
                 <Icon size={20} />
                 <span>{label}</span>
               </Link>

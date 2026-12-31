@@ -20,6 +20,13 @@ const DEMO = [
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Where a signed-in user belongs: ?next= if it's inside their own workspace (same-origin, like /auth/callback's safeNext), else its home. */
+function workspaceFor(role: string): string | null {
+  const home = role === "student" ? "/student" : STAFF_ROLES.includes(role) ? "/officer" : null;
+  const next = new URLSearchParams(window.location.search).get("next");
+  return home && next && /^\/(?![/\\])/.test(next) && next.startsWith(home) ? next : home;
+}
+
 export default function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,6 +42,18 @@ export default function LoginForm() {
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
     }
   }, []);
+
+  // The installed app opens here: someone already signed in goes straight on. Plain fetch, because api() reloads this page on a 401.
+  useEffect(() => {
+    if (PREVIEW) return;
+    void (async () => {
+      const { data } = await supabaseBrowser().auth.getSession();
+      if (!data.session) return;
+      const res = await fetch("/api/me");
+      const home = res.ok ? workspaceFor(((await res.json()) as { data: Me }).data.role) : null;
+      if (home) router.replace(home);
+    })().catch(() => {}); // offline or signed out: the form stays
+  }, [router]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -63,11 +82,9 @@ export default function LoginForm() {
         return;
       }
       const me = await api<Me>("/api/me");
-      const home = me.role === "student" ? "/student" : STAFF_ROLES.includes(me.role) ? "/officer" : null;
+      const home = workspaceFor(me.role);
       if (home) {
-        // Only same-origin paths inside the user's own workspace, like /auth/callback's safeNext.
-        const next = new URLSearchParams(window.location.search).get("next");
-        router.replace(next && /^\/(?![/\\])/.test(next) && next.startsWith(home) ? next : home);
+        router.replace(home);
         return;
       }
       await supabase.auth.signOut();
