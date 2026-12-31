@@ -289,7 +289,7 @@ function Roadmap({ view, onChange }: { view: PathView; onChange: () => void }) {
                     className={`${s.skill} ${s[`skill_${st.status}`] ?? ""} ${selected?.type === "skill" && selected.slug === st.slug ? s.active : ""}`}
                     onClick={() => setSelected({ type: "skill", slug: st.slug })}
                   >
-                    <span className={s.skillNum}>{st.status === "verified" ? <Check size={13} /> : i + 1}</span>
+                    <span className={s.skillNum}>{st.status === "verified" ? <Check size={12} /> : i + 1}</span>
                     <span className={s.skillName}>{st.name}</span>
                     <span className={s.skillMeta}>{st.status === "todo" ? (GAP[st.gap] ?? st.gap) : STATUS[st.status]}</span>
                   </button>
@@ -411,7 +411,7 @@ function NodePanel({
                 <li key={t.task.id}>
                   <button type="button" onClick={() => onSelect({ type: "task", id: t.task.id })}>
                     <span className={t.task.status === "done" ? s.tickOn : s.tickOff} aria-hidden="true">
-                      {t.task.status === "done" && <Check size={11} />}
+                      {t.task.status === "done" && <Check size={10} />}
                     </span>
                     <span>
                       <strong>{KIND[t.task.kind]}:</strong> {shortTitle(t)}

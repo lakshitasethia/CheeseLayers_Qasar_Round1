@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { api, errorText } from "@/components/api-client";
 import { Logo } from "@/components/brand";
+import { Check } from "@/components/icons";
 import type { Me } from "@/components/student/types";
 import { PASSWORD_RULES, passwordProblems } from "@/lib/password";
 import { STAFF_ROLES } from "@/types/roles";
@@ -87,7 +88,7 @@ export default function SetPassword() {
                   return (
                     <li key={r.id} className={met ? s.ruleMet : undefined}>
                       <span className={s.ruleMark} aria-hidden="true">
-                        {met && "✓"}
+                        {met && <Check size={10} />}
                       </span>
                       {r.label}
                       <span className={s.srOnly}>{met ? ", done" : ", not yet"}</span>

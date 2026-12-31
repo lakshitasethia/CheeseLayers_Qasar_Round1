@@ -267,7 +267,7 @@ export default function SignupForm() {
               return (
                 <li key={r.id} className={met ? s.ruleMet : undefined}>
                   <span className={s.ruleMark} aria-hidden="true">
-                    {met && <Check size={11} />}
+                    {met && <Check size={10} />}
                   </span>
                   {r.label}
                   <span className={s.srOnly}>{met ? ", done" : ", not yet"}</span>

@@ -94,7 +94,7 @@ export const Play = (p: IconProps) => (
 
 export const Check = (p: IconProps) => (
   <Svg {...p} size={p.size ?? 14}>
-    <path d="M5 12.5l4.5 4.5L19 7.5" />
+    <path d="M5 12.25l4.5 4.5L19 7.25" />
   </Svg>
 );
 

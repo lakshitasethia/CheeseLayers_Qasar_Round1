@@ -235,8 +235,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   border: 1.5px solid #aab3c2;
   border-radius: 50%;
   transition:
