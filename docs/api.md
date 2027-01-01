@@ -199,7 +199,7 @@ _No recorded example (not exercised by test:api with a successful response)._
 **Auth:** student  
 **Source:** `src/app/api/students/me/achievements/route.ts`
 
-Add an achievement (multipart: title, date, ongoing, partners…, up to 3 images). Stored as evidence of kind "achievement", waiting for the T&P officer. It goes on the resume while it waits, and never changes a skill.
+Add an achievement (multipart: title, date, ongoing, partners…, up to 3 images). Stored as evidence of kind "achievement", waiting for the HOD of the student's department. It goes on the resume while it waits, and never changes a skill.
 
 **Request schema**
 
@@ -2607,7 +2607,7 @@ const Status = z.enum(["pending", "accepted", "rejected"]).default("pending");
 **Auth:** officer, college_admin, dept_coord  
 **Source:** `src/app/api/officer/attestations/[evidenceId]/route.ts`
 
-Accept → upload accepted + a 'mentor' evidence row (meta.attests, meta.skills). Reject → upload rejected.
+Accept → upload accepted + a 'mentor' evidence row (meta.attests, meta.skills). Reject → upload rejected. An achievement is only accepted or rejected (it proves no skill), and only by the HOD of the student's department.
 
 **Request schema**
 

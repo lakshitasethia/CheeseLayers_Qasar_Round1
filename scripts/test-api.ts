@@ -362,6 +362,19 @@ async function main() {
     const mentor = (await admin.from("evidence").select("type, meta").eq("id", accept.body.data?.mentorEvidenceId ?? "00000000-0000-0000-0000-000000000000").maybeSingle()).data;
     check("mentor evidence row links the upload", mentor?.type === "mentor" && mentor.meta.attests === evId && mentor.meta.skills.includes("sql"), mentor);
     check("second decision → 409", (await api("officer@sie.demo", "POST", `/api/officer/attestations/${evId}`, { decision: "reject" })).status === 409);
+    // Achievements: only the HOD of the student's department decides; officers can see them.
+    const achForm = new FormData();
+    achForm.set("title", "api-test upload: chess winner");
+    achForm.set("date", "2026-01-15");
+    const achRes = await fetch(`${base}/api/students/me/achievements`, { method: "POST", headers: { authorization: `Bearer ${await login(TESTER)}` }, body: achForm });
+    const achId = (await achRes.json()).data?.id as string;
+    const decideAch = (email: string) => api(email, "POST", `/api/officer/attestations/${achId}`, { decision: "accept" });
+    const told = (await admin.from("notifications").select("profiles(role, dept)").eq("link", `/attestations/${achId}`)).data as unknown as { profiles: { role: string; dept: string } }[] | null;
+    check("achievement notifies only the student's HOD", achRes.status === 201 && !!told?.length && told.every((n) => n.profiles.role === "dept_coord" && n.profiles.dept === "CSE"), told);
+    check("officer and college admin can't decide an achievement → 403", (await decideAch("officer@sie.demo")).status === 403 && (await decideAch("admin@sie.demo")).status === 403);
+    check("HOD of another department can't decide it → 404", (await decideAch(COORD)).status === 404);
+    const achOk = await decideAch("coord.cse@sie.demo");
+    check("the department's HOD verifies it", achOk.status === 200 && achOk.body.data.status === "accepted", achOk.body);
     const sqlAfter = await api(TESTER, "GET", "/api/students/me/skills/sql");
     check("attested SQL is claimed, backed by the mentor (only a quiz verifies)", sqlAfter.status === 200 && sqlAfter.body.data.state === "claimed"
       && /mentor/.test(sqlAfter.body.data.explanation.summary), sqlAfter.body);

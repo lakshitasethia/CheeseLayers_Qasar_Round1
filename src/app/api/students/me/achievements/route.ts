@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { AppError, checkFile, getCollegeContext, ok, withHandler } from "@/lib/api";
 import { auditUser } from "@/lib/audit";
-import { notify, studentStaffIds } from "@/lib/notify";
+import { collegeOfficerIds, departmentHodIds, notify } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const MAX_IMAGES = 3;
@@ -32,7 +32,7 @@ export const GET = withHandler(async () => {
 
 /**
  * Add an achievement (multipart: title, date, ongoing, partners…, up to 3 images). Stored as evidence of kind "achievement", waiting for the
- * T&P officer. It goes on the resume while it waits, and never changes a skill.
+ * HOD of the student's department. It goes on the resume while it waits, and never changes a skill.
  */
 export const POST = withHandler(async (req: Request) => {
   const ctx = await getCollegeContext("student");
@@ -66,6 +66,12 @@ export const POST = withHandler(async (req: Request) => {
     throw new AppError(500, "Could not save the achievement", error.message);
   }
   await auditUser(ctx, "achievement_added", "evidence", ev.id, { title: f.title, ongoing: f.ongoing, partners: f.partners.length, images: paths.length });
-  await notify(await studentStaffIds(ctx.collegeId, ctx.userId), { title: "Achievement to check", body: `${ctx.profile.full_name ?? "A student"} added "${f.title}".`, link: `/attestations/${ev.id}` });
+  // Only the HOD decides. A department without one: tell the officers, who can invite the HOD.
+  const { data: me } = await admin.from("students").select("branch").eq("id", ctx.userId).single();
+  const hods = await departmentHodIds(ctx.collegeId, me?.branch ?? null);
+  const added = `${ctx.profile.full_name ?? "A student"} added "${f.title}".`;
+  await notify(hods.length ? hods : await collegeOfficerIds(ctx.collegeId), hods.length
+    ? { title: "Achievement to check", body: added, link: `/attestations/${ev.id}` }
+    : { title: "Achievement waiting, but no HOD to check it", body: `${added} Invite an HOD for ${me?.branch ?? "the student's department"} so it can be checked.`, link: "/officer/staff" });
   return ok({ id: ev.id, status: "pending_attestation" }, 201);
 });

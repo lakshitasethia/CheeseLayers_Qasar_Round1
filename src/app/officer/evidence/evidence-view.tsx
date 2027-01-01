@@ -1,10 +1,11 @@
 "use client";
-// Uploaded certificates waiting for a mentor's check. Accepting attests the ticked skills, which backs them; the student's quiz verifies them.
+// Uploaded certificates waiting for a mentor's check. Achievements are decided by the department's HOD only; officers can look at them. Accepting attests the ticked skills, which backs them; the student's quiz verifies them.
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { api, errorText, useApi } from "@/components/api-client";
 import { External } from "@/components/icons";
 import { kit, SidePanel, Tabs } from "@/components/officer/kit";
+import { useStaff } from "@/components/officer/shell";
 import type { Attestation } from "@/components/officer/types";
 import { skillName } from "@/components/student/labels";
 import skillsJson from "../../../../data/skills.json";
@@ -54,7 +55,7 @@ export default function EvidenceView() {
     <>
       <PageHeader
         title="Evidence checks"
-        lede="Certificates, documents and achievements students added themselves. Look at the file, then accept a document for the skills it really shows. An achievement is only marked Verified or declined."
+        lede="Certificates, documents and achievements students added themselves. Look at the file, then accept a document for the skills it really shows. An achievement is only marked Verified or declined, by the HOD of the student's department."
       />
       <div className={kit.toolbar}>
         <Tabs
@@ -131,6 +132,8 @@ export default function EvidenceView() {
 function EvidenceDetail({ e, onDone }: { e: Attestation; onDone: (msg: string) => void }) {
   const claimed = e.meta?.claimed_skills ?? [];
   const achievement = e.meta?.kind === "achievement";
+  const { me } = useStaff();
+  const hodOnly = achievement && me.role !== "dept_coord";
   const [suggested] = useState(() => suggestFromTitle(e.title).filter((k) => !claimed.includes(k)));
   const [added, setAdded] = useState<string[]>([]);
   const [skills, setSkills] = useState<Set<string>>(new Set(claimed));
@@ -263,7 +266,12 @@ function EvidenceDetail({ e, onDone }: { e: Attestation; onDone: (msg: string) =
         </div>
       )}
 
-      {pending && (
+      {pending && hodOnly && (
+        <p className={kit.muted} style={{ marginTop: 16 }}>
+          Waiting for the {e.students?.branch ?? "department"} HOD, who checks achievements.
+        </p>
+      )}
+      {pending && !hodOnly && (
         <div className={kit.decide}>
           <label className={ui.label} htmlFor="att-note">
             Note to the student <span className={kit.muted}>(optional)</span>

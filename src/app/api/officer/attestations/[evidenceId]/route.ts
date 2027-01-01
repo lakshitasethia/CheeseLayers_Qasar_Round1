@@ -12,7 +12,7 @@ const Body = z.object({
   note: z.string().max(1000).optional(),
 });
 
-/** Accept → upload accepted + a 'mentor' evidence row (meta.attests, meta.skills). Reject → upload rejected. An achievement is only accepted or rejected: it proves no skill. */
+/** Accept → upload accepted + a 'mentor' evidence row (meta.attests, meta.skills). Reject → upload rejected. An achievement is only accepted or rejected (it proves no skill), and only by the HOD of the student's department. */
 export const POST = withHandler(async (req: Request, { params }: RouteContext<"/api/officer/attestations/[evidenceId]">) => {
   const { evidenceId } = await params;
   const body = await parseBody(req, Body);
@@ -24,10 +24,11 @@ export const POST = withHandler(async (req: Request, { params }: RouteContext<"/
     .eq("id", evidenceId).maybeSingle();
   if (error) throw new Error(error.message);
   if (!ev || ev.type !== "upload") throw new AppError(404, "Evidence not found");
-  if (ev.status !== "pending_attestation") throw new AppError(409, `Already ${ev.status}`);
-
   const meta = (ev.meta ?? {}) as { kind?: string; claimed_skills?: string[] };
   const achievement = meta.kind === "achievement";
+  if (achievement && ctx.role !== "dept_coord") throw new AppError(403, "Only the HOD of the student's department can check an achievement");
+  if (ev.status !== "pending_attestation") throw new AppError(409, `Already ${ev.status}`);
+
   const skills = achievement ? [] : (body.skills ?? meta.claimed_skills ?? []);
   const known = new Set(getStaticData().skills.map((s) => s.slug));
   const bad = skills.filter((s) => !known.has(s));

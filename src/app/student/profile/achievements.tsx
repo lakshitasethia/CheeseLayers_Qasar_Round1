@@ -1,5 +1,5 @@
 "use client";
-// Achievements and club roles, with up to 3 photos each. They go on the resume straight away; the T&P officer's check adds a Verified mark.
+// Achievements and club roles, with up to 3 photos each. They go on the resume straight away; the department HOD's check adds a Verified mark.
 import { useState } from "react";
 import { api, errorText, useApi } from "@/components/api-client";
 import { fmtDate, Loader, Notice, StatePill, ui } from "@/components/student/ui";
@@ -51,7 +51,7 @@ export default function Achievements() {
         Achievements and extra-curricular
       </h2>
       <p className={s.note}>
-        Awards, competitions, sports and club positions. The latest ones go on your resume straight away, along with any on the resume you uploaded. Your T&amp;P officer
+        Awards, competitions, sports and club positions. The latest ones go on your resume straight away, along with any on the resume you uploaded. Your department&apos;s HOD
         checks each one and marks it Verified; one they decline is left off.
       </p>
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
@@ -107,7 +107,7 @@ export default function Achievements() {
           onCancel={() => setAdding(false)}
           onAdded={(title) => {
             setAdding(false);
-            setMsg({ kind: "success", text: `"${title}" added. Your T&P officer has been asked to check it.` });
+            setMsg({ kind: "success", text: `"${title}" added. It is waiting for your department's HOD to check it.` });
             q.reload();
           }}
         />
@@ -205,7 +205,7 @@ function AddForm({ onCancel, onAdded }: { onCancel: () => void; onAdded: (title:
             setFiles(picked.slice(0, MAX_IMAGES));
           }}
         />
-        <p className={ui.hint}>{files.length ? files.map((f) => f.name).join(", ") : "A certificate or photo helps your officer check it. Pick them all together."}</p>
+        <p className={ui.hint}>{files.length ? files.map((f) => f.name).join(", ") : "A certificate or photo helps your HOD check it. Pick them all together."}</p>
       </div>
       {error && <Notice kind="alert">{error}</Notice>}
       <div className={ui.row}>

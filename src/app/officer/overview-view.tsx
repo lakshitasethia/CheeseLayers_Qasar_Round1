@@ -20,6 +20,7 @@ export default function OverviewView() {
   const approvals = useApi<Approval[]>(canDecide ? "/api/approvals?status=pending" : null);
   const appeals = useApi<AppealRow[]>("/api/officer/appeals?status=pending");
   const evidence = useApi<Attestation[]>("/api/officer/attestations?status=pending");
+  const toCheck = evidence.data?.filter((e) => me.role === "dept_coord" || e.meta?.kind !== "achievement"); // only HODs check achievements
   const risk = useApi<RiskOverview>(q.data ? `/api/officer/risk?batch=${q.data.finalBatch}` : null);
   const fairness = useApi<FairnessSummary>(canDecide ? "/api/officer/fairness/summary" : null);
   const workshops = useApi<Workshop[]>("/api/officer/workshops");
@@ -73,9 +74,9 @@ export default function OverviewView() {
                   />
                   <QueueRow
                     icon={<UserCheck size={20} />}
-                    count={evidence.data?.length ?? 0}
-                    what={(x) => plural(x, "uploaded certificate to check", "uploaded certificates to check")}
-                    detail={evidence.data
+                    count={toCheck?.length ?? 0}
+                    what={(x) => plural(x, "student upload to check", "student uploads to check")}
+                    detail={toCheck
                       ?.slice(0, 3)
                       .map((e) => `${e.students?.full_name ?? "A student"}: ${e.title}`)
                       .join("; ")}
